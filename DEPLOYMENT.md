@@ -109,9 +109,21 @@ git add .
 git commit -m "Update feature"
 git push
 
-# GitHub Actions builds frontend automatically
-# Then pull in Coolify dashboard to redeploy
+# GitHub Actions builds the frontend, commits dist/, then triggers the
+# Coolify deploy webhook. Nothing to do by hand once the secrets below are set.
 ```
+
+### Automatic deploys (one-time setup)
+
+`.github/workflows/deploy.yml` calls Coolify after every push to `master`. Add two
+repository secrets in GitHub (Settings → Secrets and variables → Actions):
+
+- `COOLIFY_WEBHOOK`: the deploy webhook URL from the Coolify resource's Webhooks page
+- `COOLIFY_TOKEN`: a Coolify API token (Keys & Tokens → API tokens) with deploy permission
+
+If either is missing, the workflow still builds and just warns that it skipped
+the deploy. Turn off Coolify's own auto-deploy on push for this resource, or it
+will deploy the commit before the frontend build lands.
 
 ### Add More Questions
 

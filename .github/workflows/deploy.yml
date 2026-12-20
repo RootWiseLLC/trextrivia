@@ -1,15 +1,19 @@
-name: Build Frontend
+name: Build and Deploy
 
+# Every push to master builds the frontend, commits it to fe-jeopardy/dist (the
+# frontend Docker image copies that folder), then tells Coolify to redeploy.
 on:
   push:
     branches: [master, main]
-    paths:
-      - 'fe-jeopardy/**'
-      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# A newer push supersedes an older one still running, so deploys never overlap
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -62,3 +66,20 @@ jobs:
           tags: jeopardy-backend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Runs last, after the build commit is pushed, so Coolify pulls a commit
+      # that already contains the new dist/. Needs two repository secrets:
+      # COOLIFY_WEBHOOK (the deploy webhook URL from the Coolify resource) and
+      # COOLIFY_TOKEN (a Coolify API token with deploy permission).
+      - name: Trigger Coolify deploy
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_TOKEN" ]; then
+            echo "::warning::COOLIFY_WEBHOOK or COOLIFY_TOKEN is not set; skipping deploy. Redeploy by hand in Coolify."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$COOLIFY_WEBHOOK"

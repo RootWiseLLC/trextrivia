@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Real-time multi-player Jeopardy game with over 100,000 questions. This is a full-stack application with a Go backend (WebSocket server) and Angular frontend.
 
-Live deployment: https://playjeopardy.netlify.app
+Live deployment: https://trextrivia.com (Coolify; pushes to `master` build and deploy via `.github/workflows/deploy.yml`)
 
 ## Architecture
 
