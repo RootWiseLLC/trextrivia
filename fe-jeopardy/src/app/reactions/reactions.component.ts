@@ -81,6 +81,10 @@ export class ReactionsComponent implements OnDestroy {
 
 	sendReaction(emoji: string): void {
 		this.reactions.Send({ reaction: emoji })
+		// On phones the picker is a sheet over the game, so close it once an emoji is sent
+		if (window.matchMedia('(max-width: 768px)').matches) {
+			this.closeReactions()
+		}
 	}
 
 	scrollToBottom(): void {

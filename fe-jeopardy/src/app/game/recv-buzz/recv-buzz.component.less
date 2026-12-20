@@ -3,15 +3,34 @@
     gap: 1em;
 
     #buzz-buttons {
-        gap: 30px;
-    
+        gap: 16px;
+
         button {
             padding: 20px 0;
         }
+
+        .buzz-button {
+            flex: 1;
+            font-size: 1.2em;
+            font-weight: 700;
+        }
+
+        // Pass is smaller and on the left so a hurried tap lands on Buzz
+        .pass-button {
+            order: -1;
+            flex: 0 0 32%;
+            font-size: 0.95em;
+            background: var(--jeopardy-lightblue);
+            color: var(--jeopardy-blue);
+            box-shadow: none;
+
+            &:hover {
+                background: var(--jeopardy-lightblue);
+                box-shadow: 0 2px 6px rgba(139, 92, 246, 0.2);
+            }
+        }
     }
 }
-
-
 
 @media (max-width: 768px) {
     #buzz-info {
@@ -31,18 +50,6 @@
 
             button {
                 padding: 22px 0;
-                font-size: 1.2em;
-                font-weight: 700;
-            }
-
-            // Pass is smaller and on the left so a hurried tap lands on Buzz
-            .pass-button {
-                order: -1;
-                flex: 0 0 32%;
-                font-size: 0.95em;
-                background: var(--jeopardy-lightblue);
-                color: var(--jeopardy-blue);
-                box-shadow: none;
             }
         }
     }
