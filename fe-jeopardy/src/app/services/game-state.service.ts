@@ -126,10 +126,9 @@ export class GameStateService {
 		return this.game.resumeCountdown
 	}
 
+	// Pausing is only allowed on the board, between clues (same rule as the server)
 	CanPause(): boolean {
-		return !this.game.paused && (this.BoardIntro() || this.State() === GameState.RecvPick ||
-			this.State() === GameState.RecvBuzz || this.State() === GameState.RecvAns ||
-			this.State() === GameState.RecvWager)
+		return !this.game.paused && this.RecvPick() && !this.InRoundReview()
 	}
 
 	PreGame(): boolean {

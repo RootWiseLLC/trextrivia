@@ -47,6 +47,8 @@ export class GameComponent implements OnInit, OnDestroy {
 	protected scoreChanges: any = {}
 
 	showPauseGame: boolean = false
+	protected reconnecting = false
+	private reconnectingTimer: any = null
 
 	protected joinToast: string = ''
 	private joinToastTimeout: NodeJS.Timeout
@@ -97,6 +99,17 @@ export class GameComponent implements OnInit, OnDestroy {
 			}, 5000)
 			localStorage.setItem('showPauseGame', 'shown')
 		}
+
+		// The socket reconnects by itself after an app switch or a dropped
+		// connection. Only say so if it takes more than a moment.
+		this.websocket.OnStatus((connected: boolean) => {
+			clearTimeout(this.reconnectingTimer)
+			if (connected) {
+				this.reconnecting = false
+			} else {
+				this.reconnectingTimer = setTimeout(() => this.reconnecting = true, 1500)
+			}
+		})
 
 		this.websocket.OnOpen(() => {
 			this.websocket.Send({
@@ -329,6 +342,8 @@ export class GameComponent implements OnInit, OnDestroy {
 	ngOnDestroy() {
 		clearInterval(this.pauseTick)
 		clearTimeout(this.joinToastTimeout)
+		clearTimeout(this.reconnectingTimer)
+		this.websocket.Close()
 	}
 
 	pauseGame() {

@@ -1,5 +1,7 @@
+import argparse
 import csv
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -7,12 +9,17 @@ import requests
 from bs4 import BeautifulSoup
 
 
-SEASON_START = 30
-SEASON_END = 40
-MAX_GAMES = 2000  # total games scraped across all seasons (adjust for testing)
+def media_note(clue_td):
+    """'media' when j-archive links a picture, video or audio file in the clue.
+    The game skips categories with such clues (see mediaCluePattern in db.go)."""
+    return 'media' if clue_td.find('a', href=True) is not None else ''
+
+
+SEASON_START = 39
+SEASON_END = 43
+MAX_GAMES = 0  # total games scraped across all seasons (adjust for testing)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-OUTPUT_FILE = SCRIPT_DIR / 'jeopardy_seasons_30_40.tsv'
 
 
 def parse_games(rows):
@@ -28,8 +35,12 @@ def parse_games(rows):
     return games
 
 
+REQUEST_DELAY = 1.5  # seconds between page requests, to be polite to j-archive
+
+
 def scrape_game(path):
     game_url = f'https://j-archive.com/{path}'
+    time.sleep(REQUEST_DELAY)
     resp = requests.get(game_url)
     if resp.status_code != 200:
         print(resp)
@@ -83,7 +94,7 @@ def scrape_game(path):
                 'answer': answer.text,
                 'question': question.find('em', class_='correct_response').text,
                 'air_date': air_date,
-                'notes': ''
+                'notes': media_note(answer)
             })
         rnd_num += 1
 
@@ -101,7 +112,7 @@ def scrape_game(path):
             'answer': answer.text,
             'question': question.find('em', class_='correct_response').text,
             'air_date': air_date,
-            'notes': ''
+            'notes': media_note(answer)
         })
 
     print(f'Scraped game {path}')
@@ -113,12 +124,12 @@ def scrape_season(season_num, games_needed, collected, games_scraped):
     response = requests.get(url)
     if response.status_code != 200:
         print(f'Failed to fetch season {season_num}')
-        return collected
+        return collected, games_scraped
     soup = BeautifulSoup(response.text, 'html.parser')
     tables = soup.find_all('table')
     if len(tables) != 1:
         print(f'Unexpected layout for season {season_num}, skipping')
-        return collected
+        return collected, games_scraped
     rows = tables[0].find_all('tr')
     games = parse_games(rows)
     print(f'Season {season_num}: found {len(games)} games')
@@ -136,24 +147,32 @@ def scrape_season(season_num, games_needed, collected, games_scraped):
 
 
 def main():
-    games_needed = MAX_GAMES if MAX_GAMES > 0 else float('inf')
+    parser = argparse.ArgumentParser(description='Scrape j-archive seasons into a TSV.')
+    parser.add_argument('--start', type=int, default=SEASON_START, help='first season')
+    parser.add_argument('--end', type=int, default=SEASON_END, help='last season (inclusive)')
+    parser.add_argument('--max-games', type=int, default=MAX_GAMES, help='0 = no limit')
+    parser.add_argument('--out', type=Path, help='output TSV path')
+    args = parser.parse_args()
+    output_file = args.out or SCRIPT_DIR / f'jeopardy_seasons_{args.start}_{args.end}.tsv'
+
+    games_needed = args.max_games if args.max_games > 0 else float('inf')
     questions = []
     games_scraped = 0
 
-    for season in range(SEASON_START, SEASON_END + 1):
+    for season in range(args.start, args.end + 1):
         if games_scraped >= games_needed:
             break
         print(f'--- Scraping season {season} ---')
         questions, games_scraped = scrape_season(
             season, games_needed, questions, games_scraped)
 
-    with open(OUTPUT_FILE, 'w') as file:
+    with open(output_file, 'w') as file:
         csv_writer = csv.writer(file, delimiter='\t')
         headers = ['round', 'clue_value', 'daily_double_value', 'category',
                    'comments', 'answer', 'question', 'air_date', 'notes']
         csv_writer.writerow(headers)
         csv_writer.writerows([q.values() for q in questions])
-    print(f'Wrote {len(questions)} clues to {OUTPUT_FILE}')
+    print(f'Wrote {len(questions)} clues to {output_file}')
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-import { AfterViewChecked, Component, OnInit } from '@angular/core'
+import { AfterViewChecked, Component, OnInit, OnDestroy } from '@angular/core'
 import { ChatService } from 'src/app/services/chat.service'
 import { JwtService } from 'src/app/services/jwt.service'
 import { PlayerService } from 'src/app/services/player.service'
@@ -10,7 +10,7 @@ import { Message, Ping } from '../../model/model'
 	templateUrl: './chat.component.html',
 	styleUrls: ['./chat.component.less']
 })
-export class ChatComponent implements OnInit, AfterViewChecked {
+export class ChatComponent implements OnInit, AfterViewChecked, OnDestroy {
 	protected messages: Message[] = []
 	protected message: string
 	protected hideChat = true
@@ -22,6 +22,10 @@ export class ChatComponent implements OnInit, AfterViewChecked {
 		protected player: PlayerService,
 		private jwt: JwtService,
 	) { }
+
+	ngOnDestroy(): void {
+		this.chat.Close()
+	}
 
 	ngOnInit(): void {
 		this.chat.Connect()

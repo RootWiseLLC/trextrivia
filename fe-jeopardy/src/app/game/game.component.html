@@ -21,12 +21,19 @@
 	</div>
 </div>
 
+<div id='reconnecting' *ngIf="reconnecting" [@toastFade]>
+	<span class='reconnect-dot'></span> Reconnecting…
+</div>
+
 <div id='pause-screen' *ngIf="game.ShowPauseScreen()" [@pauseFade]>
 	<div class='pause-card' *ngIf="!game.Resuming()">
 		<ion-icon class='pause-icon' name="pause-circle"></ion-icon>
 		<h2>Game paused</h2>
-		<p class='paused-by'>
-			{{ pausedByMe() ? 'You' : (game.PausedByName() || 'Someone') }} paused the game
+		<p class='paused-by' *ngIf="game.PausedBy()">
+			{{ pausedByMe() ? 'You' : game.PausedByName() }} paused the game
+		</p>
+		<p class='paused-by' *ngIf="!game.PausedBy()">
+			Paused while everyone was away
 		</p>
 		<button class='gold' *ngIf="canResume()" (click)="resumeGame()">
 			<ion-icon name="play"></ion-icon> Resume

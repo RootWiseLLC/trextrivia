@@ -269,15 +269,27 @@ func PlayGame(playerId, gameName string, conn SafeConn) error {
 	if err != nil {
 		return err
 	}
-	if player.conn() != nil {
-		return fmt.Errorf("Player already playing")
+	// A phone that switched apps often leaves its old socket looking open, so a
+	// reconnect replaces it instead of being refused
+	if old := player.conn(); old != nil {
+		_ = old.Close()
 	}
 	player.setConn(conn)
 	game.touch()
 	player.sendPings()
 	player.readMessages(game)
 
-	game.messageAllPlayers("Waiting to start")
+	if game.State == PreGame {
+		game.messageAllPlayers("Waiting to start")
+	} else {
+		game.messageAllPlayers("%s is connected", player.name())
+	}
+
+	// The game was held because everyone lost connection: carry on, with the
+	// usual 3-2-1, now that someone is back. A pause a player chose stays put.
+	if game.Paused && game.PausedBy == "" && !player.isBot() {
+		game.sendMsg(Message{Player: player, State: game.State, Pause: -1})
+	}
 
 	return nil
 }
@@ -289,9 +301,6 @@ func StartGame(playerId string) error {
 	}
 
 	game.touch()
-	if game.Disconnected {
-		game.Disconnected = false
-	}
 	if game.Paused {
 		game.resumeGame()
 	} else {
@@ -316,7 +325,7 @@ func LeaveGame(playerId string) error {
 		return err
 	}
 
-	game.sendDisconnect(player)
+	game.sendDisconnect(player, player.conn())
 
 	return nil
 }

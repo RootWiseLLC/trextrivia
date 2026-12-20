@@ -23,6 +23,9 @@ func newReviewTestGame(t *testing.T) (*Game, *Player, *Player) {
 	require.NoError(t, err)
 
 	p1, p2 := NewPlayer("p1", "", ""), NewPlayer("p2", "", "")
+	// Connected, as real players are; with nobody connected the game holds on the board
+	p1.setConn(newFakeConn())
+	p2.setConn(newFakeConn())
 	g.Players = []GamePlayer{p1, p2}
 	for _, c := range g.FirstRound {
 		for _, q := range c.Questions {

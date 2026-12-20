@@ -68,7 +68,7 @@ type (
 
 	GameChannels struct {
 		msgChan        chan Message
-		disconnectChan chan GamePlayer
+		disconnectChan chan disconnectEvent
 		chatChan       chan ChatMessage
 		reactChan      chan Reaction
 
@@ -146,7 +146,7 @@ func NewGame(ctx context.Context, db jeopardyDB, config GameConfig) (*Game, erro
 		GameConfig: config,
 		GameChannels: GameChannels{
 			msgChan:        make(chan Message),
-			disconnectChan: make(chan GamePlayer),
+			disconnectChan: make(chan disconnectEvent),
 			chatChan:       make(chan ChatMessage),
 			reactChan:      make(chan Reaction),
 			done:           make(chan struct{}),
@@ -191,9 +191,9 @@ func (g *Game) processMessages() {
 				if err := g.processMsg(context.Background(), msg); err != nil {
 					log.Errorf("Error processing message: %s", err.Error())
 				}
-			case player := <-g.disconnectChan:
+			case ev := <-g.disconnectChan:
 				g.touch()
-				g.disconnectPlayer(player)
+				g.disconnectPlayer(ev.player, ev.conn)
 			}
 		}
 	}()
@@ -282,9 +282,16 @@ func (g *Game) sendMsg(msg Message) {
 	}
 }
 
-func (g *Game) sendDisconnect(p GamePlayer) {
+// disconnectEvent names the socket that closed. A player who reconnected has a
+// new socket by the time the old one's close arrives; that close is ignored.
+type disconnectEvent struct {
+	player GamePlayer
+	conn   SafeConn
+}
+
+func (g *Game) sendDisconnect(p GamePlayer, conn SafeConn) {
 	select {
-	case g.disconnectChan <- p:
+	case g.disconnectChan <- disconnectEvent{player: p, conn: conn}:
 	case <-g.done:
 	}
 }
@@ -648,6 +655,9 @@ func (g *Game) setState(state GameState, player GamePlayer) {
 		}
 	}
 	g.State = state
+	if state == RecvPick {
+		g.holdIfNobodyConnected()
+	}
 }
 
 func (g *Game) messageAllPlayers(msg string, args ...any) {
@@ -693,12 +703,10 @@ func (g *Game) startFinalRound(ctx context.Context) {
 
 // Players can pause only while the game is being played, not while waiting
 // to start, voting on a dispute, or after it ends.
+// canPause allows pausing only on the board, between clues. Pausing during a
+// clue would restart its timer on resume and give free thinking time.
 func (g *Game) canPause() bool {
-	switch g.State {
-	case BoardIntro, RecvPick, RecvBuzz, RecvAns, RecvWager:
-		return true
-	}
-	return false
+	return g.State == RecvPick && g.RoundReviewTimeout == 0
 }
 
 // pauseGame stops every timer. by is the player who paused, or nil for a disconnect.
@@ -782,24 +790,38 @@ func (g *Game) resumeGame() {
 	g.setState(state, player)
 }
 
-func (g *Game) disconnectPlayer(player GamePlayer) {
-	g.Disconnected = true
-	g.pauseGame(nil)
-	if g.State != PostGame {
-		g.State = PreGame
+// disconnectPlayer handles a closed game socket. The game keeps going: phones
+// drop their connection whenever someone switches apps, and the page reconnects
+// by itself. A game nobody comes back to is removed by CleanUpGames.
+func (g *Game) disconnectPlayer(player GamePlayer, conn SafeConn) {
+	if conn == nil || player.conn() != conn {
+		// Already reconnected on a new socket, or already handled
+		return
 	}
 	player.endConnections()
-	g.messageAllPlayers("Player %s disconnected from the game", player.name())
-	endGame := true
+	g.messageAllPlayers("%s lost connection", player.name())
+	g.holdIfNobodyConnected()
+}
+
+func (g *Game) humansConnected() bool {
 	for _, p := range g.Players {
-		if p.conn() != nil {
-			endGame = false
+		if !p.isBot() && p.conn() != nil {
+			return true
 		}
 	}
-	if endGame {
-		log.Infof("All players disconnected, removing game %s", g.Name)
-		removeGame(g)
+	return false
+}
+
+// holdIfNobodyConnected pauses the game on the board when every person has lost
+// connection, so bots don't play on without them. It only pauses on the board
+// (see canPause); a clue in progress finishes first, and setState calls this again
+// when the board comes back.
+func (g *Game) holdIfNobodyConnected() {
+	if g.Paused || !g.canPause() || g.humansConnected() {
+		return
 	}
+	g.pauseGame(nil)
+	g.messageAllPlayers("Game paused until a player comes back")
 }
 
 func (g *Game) nextQuestion(ctx context.Context, player GamePlayer, isCorrect bool) {

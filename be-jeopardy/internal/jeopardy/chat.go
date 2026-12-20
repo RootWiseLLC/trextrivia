@@ -25,8 +25,8 @@ func JoinGameChat(playerId string, conn SafeConn) error {
 	if err != nil {
 		return err
 	}
-	if player.chatConn() != nil {
-		return fmt.Errorf("Player already in chat")
+	if old := player.chatConn(); old != nil {
+		_ = old.Close() // replaced by the reconnect
 	}
 	player.setChatConn(conn)
 
@@ -37,10 +37,11 @@ func JoinGameChat(playerId string, conn SafeConn) error {
 }
 
 func (p *Player) processChatMessages(g *Game) {
+	conn := p.ChatConn
 	go func() {
 		log.Infof("Starting to process chat messages for player %s", p.Name)
 		for {
-			message, err := p.readChatMessage()
+			message, err := readFrom(conn)
 			if err != nil {
 				log.Errorf("Error reading chat message from player %s: %s", p.Name, err.Error())
 				if websocket.IsCloseError(err, 1001) {
@@ -62,18 +63,6 @@ func (p *Player) processChatMessages(g *Game) {
 	}()
 }
 
-func (p *Player) readChatMessage() ([]byte, error) {
-	if p.ChatConn == nil {
-		log.Infof("Skipping reading chat message from player %s because connection is nil", p.Name)
-		return nil, fmt.Errorf("Player %s has no chat connection", p.Name)
-	}
-	_, msg, err := p.ChatConn.ReadMessage()
-	if err != nil {
-		return nil, err
-	}
-	return msg, nil
-}
-
 func (p *Player) sendChatMessage(msg ChatMessage) error {
 	if p.ChatConn == nil {
 		return fmt.Errorf("player has no chat connection")
@@ -86,12 +75,16 @@ func (p *Player) sendChatMessage(msg ChatMessage) error {
 }
 
 func (p *Player) sendChatPings() {
+	conn := p.ChatConn
 	go func() {
 		log.Infof("Starting to send chat pings to player %s", p.Name)
 		pingErrors := 0
 		for {
 			select {
 			case <-p.sendChatPing.C:
+				if p.ChatConn != conn {
+					return // reconnected; the new socket has its own pings
+				}
 				if err := p.sendChatMessage(ChatMessage{
 					PlayerName: ping,
 					Message:    ping,

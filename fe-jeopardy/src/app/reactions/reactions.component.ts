@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { Ping, Reaction } from '../model/model';
 import { JwtService } from '../services/jwt.service';
 import { PlayerService } from '../services/player.service';
@@ -18,7 +18,7 @@ const emojisList = [
 	templateUrl: './reactions.component.html',
 	styleUrls: ['./reactions.component.less']
 })
-export class ReactionsComponent {
+export class ReactionsComponent implements OnDestroy {
 	protected emojisList = emojisList
 	protected emojiFilter: string = ''
 	protected reactionsList: Reaction[] = []
@@ -33,6 +33,10 @@ export class ReactionsComponent {
 		protected player: PlayerService,
 		private jwt: JwtService,
 	) { }
+
+	ngOnDestroy(): void {
+		this.reactions.Close()
+	}
 
 	ngOnInit(): void {
 		this.reactions.Connect()

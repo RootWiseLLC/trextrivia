@@ -76,7 +76,7 @@ func TestPause(t *testing.T) {
 		assert.Empty(t, g.PausedBy)
 	})
 
-	t.Run("a disconnect during the countdown cancels it", func(t *testing.T) {
+	t.Run("pausing again during the countdown cancels it", func(t *testing.T) {
 		g, p1, _ := newPauseTestGame(t)
 		require.NoError(t, g.processMsg(ctx, pauseMsg(p1, RecvPick, 1)))
 		require.NoError(t, g.processMsg(ctx, pauseMsg(p1, RecvPick, -1)))
@@ -90,12 +90,19 @@ func TestPause(t *testing.T) {
 		assert.Equal(t, p1.id(), g.PausedBy)
 	})
 
-	t.Run("cannot pause while waiting to start or during a dispute", func(t *testing.T) {
+	t.Run("can only pause on the board, not during a clue", func(t *testing.T) {
 		g, p1, _ := newPauseTestGame(t)
-		for _, state := range []GameState{PreGame, RecvDispute, PostGame} {
+		for _, state := range []GameState{PreGame, BoardIntro, RecvBuzz, RecvAns, RecvWager, RecvDispute, PostGame} {
 			g.State = state
 			require.NoError(t, g.processMsg(ctx, pauseMsg(p1, state, 1)))
 			assert.False(t, g.Paused, "state %d", state)
 		}
+	})
+
+	t.Run("cannot pause during the end-of-round review", func(t *testing.T) {
+		g, p1, _ := newPauseTestGame(t)
+		g.RoundReviewTimeout = 10
+		require.NoError(t, g.processMsg(ctx, pauseMsg(p1, RecvPick, 1)))
+		assert.False(t, g.Paused)
 	})
 }

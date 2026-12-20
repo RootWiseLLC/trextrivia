@@ -68,7 +68,7 @@ func TestRemovedGameReleasesSenders(t *testing.T) {
 	finished := make(chan struct{})
 	go func() {
 		g.sendMsg(Message{Player: p1})
-		g.sendDisconnect(p1)
+		g.sendDisconnect(p1, nil)
 		g.sendChat(ChatMessage{})
 		g.sendReaction(Reaction{})
 		close(finished)

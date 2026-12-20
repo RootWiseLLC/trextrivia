@@ -137,17 +137,21 @@ func NewPlayer(name, imgUrl, email string) *Player {
 	}
 }
 
+// readMessages reads from the player's current socket until it closes. It keeps
+// reading that socket even after a reconnect replaces it, so two loops never read
+// the same socket.
 func (p *Player) readMessages(g *Game) {
+	conn := p.Conn
 	go func() {
 		log.Infof("Starting to read messages from player %s", p.Name)
 		for {
-			message, err := p.readMessage()
+			message, err := readFrom(conn)
 			if err != nil {
 				log.Errorf("Error reading message from player %s: %s", p.Name, err.Error())
 				if websocket.IsCloseError(err, 1001) {
 					log.Infof("Player %s closed connection", p.Name)
 				}
-				g.sendDisconnect(p)
+				g.sendDisconnect(p, conn)
 				return
 			}
 			var msg Message
@@ -164,12 +168,16 @@ func (p *Player) readMessages(g *Game) {
 }
 
 func (p *Player) sendPings() {
+	conn := p.Conn
 	go func() {
 		log.Infof("Starting to send pings to player %s", p.Name)
 		pingErrors := 0
 		for {
 			select {
 			case <-p.sendGamePing.C:
+				if p.Conn != conn {
+					return // reconnected; the new socket has its own pings
+				}
 				if err := p.sendMessage(Response{
 					Code:    socket.Info,
 					Message: ping,
@@ -375,16 +383,12 @@ func (p *Player) cancelWagerTimeout() {
 	p.CancelWagerTimeout()
 }
 
-func (p *Player) readMessage() ([]byte, error) {
-	if p.Conn == nil {
-		log.Infof("Skipping reading message from player %s because connection is nil", p.Name)
-		return nil, fmt.Errorf("Player %s has no connection", p.Name)
+func readFrom(conn SafeConn) ([]byte, error) {
+	if conn == nil {
+		return nil, fmt.Errorf("no connection")
 	}
-	_, msg, err := p.Conn.ReadMessage()
-	if err != nil {
-		return nil, err
-	}
-	return msg, nil
+	_, msg, err := conn.ReadMessage()
+	return msg, err
 }
 
 func (p *Player) sendMessage(msg Response) error {

@@ -1,27 +1,8 @@
 import { Injectable } from '@angular/core';
-import { environment } from 'src/environments/environment';
+import { ReconnectingSocket } from './reconnecting-socket';
 
+/** The game socket. Connect with `play/<game name>`. */
 @Injectable({
 	providedIn: 'root'
 })
-export class WebsocketService {
-	private ws: WebSocket;
-
-	constructor() { }
-
-	Connect(path: string): void {
-		this.ws = new WebSocket(`${environment.websocketProtocol}://${environment.apiServerUrl}/jeopardy/${path}`);
-	}
-
-	OnOpen(callback: () => void): void {
-		this.ws.onopen = callback;
-	}
-
-	Send(data: any): void {
-		this.ws.send(JSON.stringify(data));
-	}
-
-	OnMessage(callback: (event: { data: string }) => void): void {
-		this.ws.onmessage = callback;
-	}
-}
+export class WebsocketService extends ReconnectingSocket { }

@@ -27,8 +27,8 @@ func JoinReactions(playerId string, conn SafeConn) error {
 	if err != nil {
 		return err
 	}
-	if player.reactionConn() != nil {
-		return fmt.Errorf("Player already in game reactions")
+	if old := player.reactionConn(); old != nil {
+		_ = old.Close() // replaced by the reconnect
 	}
 	player.setReactionConn(conn)
 
@@ -39,10 +39,11 @@ func JoinReactions(playerId string, conn SafeConn) error {
 }
 
 func (p *Player) processReactions(g *Game) {
+	conn := p.ReactionConn
 	go func() {
 		log.Infof("Starting to process reaction messages for player %s", p.Name)
 		for {
-			message, err := p.readReaction()
+			message, err := readFrom(conn)
 			if err != nil {
 				log.Errorf("Error reading reaction message from player %s: %s", p.Name, err.Error())
 				if websocket.IsCloseError(err, 1001) {
@@ -65,18 +66,6 @@ func (p *Player) processReactions(g *Game) {
 	}()
 }
 
-func (p *Player) readReaction() ([]byte, error) {
-	if p.ReactionConn == nil {
-		log.Infof("Skipping reading reaction from player %s because connection is nil", p.Name)
-		return nil, fmt.Errorf("Player %s has no reaction connection", p.Name)
-	}
-	_, msg, err := p.ReactionConn.ReadMessage()
-	if err != nil {
-		return nil, err
-	}
-	return msg, nil
-}
-
 func (p *Player) sendReaction(msg Reaction) error {
 	if p.ReactionConn == nil {
 		return fmt.Errorf("player has no reaction connection")
@@ -89,12 +78,16 @@ func (p *Player) sendReaction(msg Reaction) error {
 }
 
 func (p *Player) sendReactionPings() {
+	conn := p.ReactionConn
 	go func() {
 		log.Infof("Starting to send reaction pings to player %s", p.Name)
 		pingErrors := 0
 		for {
 			select {
 			case <-p.sendReactPing.C:
+				if p.ReactionConn != conn {
+					return // reconnected; the new socket has its own pings
+				}
 				if err := p.sendReaction(Reaction{
 					PlayerName: ping,
 					Reaction:   ping,
