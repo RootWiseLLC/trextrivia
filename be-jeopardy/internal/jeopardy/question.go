@@ -50,7 +50,7 @@ func (q *Question) checkAnswer(ans string) bool {
 			return true
 		}
 		// For a person's name, the surname alone also counts.
-		for _, form := range surnameForms(corr) {
+		for _, form := range surnameForms(corr, q.Clue) {
 			if closeEnough(ans, strings.ToLower(form)) {
 				return true
 			}

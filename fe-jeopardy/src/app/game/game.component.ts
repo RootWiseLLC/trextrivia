@@ -1,6 +1,7 @@
 import { animate, state, style, transition, trigger } from '@angular/animations'
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core'
 import { ActivatedRoute, Router } from '@angular/router'
+import { Subscription } from 'rxjs'
 import { GameState, Ping, Player, RoundState } from '../model/model'
 import { GameStateService } from '../services/game-state.service'
 import { JwtService } from '../services/jwt.service'
@@ -76,7 +77,11 @@ export class GameComponent implements OnInit, OnDestroy {
 		private route: ActivatedRoute,
 	) { }
 
+	private soundSub: Subscription
+
 	ngOnInit(): void {
+		this.sound.inGame = true
+		this.soundSub = this.sound.toggled.subscribe(() => this.onSoundToggled())
 		this.route.paramMap.subscribe(params => {
 			let gameName = params.get('gameName')
 			this.joinPath = gameName ? `/join/${gameName}` : '/'
@@ -309,7 +314,10 @@ export class GameComponent implements OnInit, OnDestroy {
 
 	toggleSound(): void {
 		this.sound.toggleSound()
+	}
 
+	// Runs for the toggle here and for the one in the phone header
+	private onSoundToggled(): void {
 		// Stop Final Jeopardy music if sound is disabled
 		if (!this.sound.isSoundEnabled()) {
 			this.jeopardyAudio.nativeElement.pause()
@@ -344,6 +352,8 @@ export class GameComponent implements OnInit, OnDestroy {
 		clearTimeout(this.joinToastTimeout)
 		clearTimeout(this.reconnectingTimer)
 		this.websocket.Close()
+		this.soundSub?.unsubscribe()
+		this.sound.inGame = false
 	}
 
 	pauseGame() {

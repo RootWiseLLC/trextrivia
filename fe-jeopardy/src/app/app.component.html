@@ -4,6 +4,11 @@
 		<h2>T-Rex Trivia</h2>
 	</div>
 	<div id='header-icons' class='flex-row'>
+		<!-- Phones only: on desktop the game screen has its own sound toggle -->
+		<div id='header-sound' *ngIf="sound.inGame && !game.PreGame()">
+			<ion-icon (click)="sound.toggleSound()" [name]="sound.isSoundEnabled() ? 'volume-high-outline' : 'volume-mute-outline'"
+				[attr.aria-label]="sound.isSoundEnabled() ? 'Mute sound' : 'Turn sound on'"></ion-icon>
+		</div>
 		<div>
 			<a href="/">
 				<ion-icon name="home-outline"></ion-icon>

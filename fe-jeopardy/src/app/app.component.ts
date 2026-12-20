@@ -3,6 +3,8 @@ import { AfterViewInit, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { User } from './model/model';
 import { AuthService } from './services/auth.service';
+import { GameStateService } from './services/game-state.service';
+import { SoundService } from './services/sound.service';
 import { ModalService } from './services/modal.service';
 
 @Component({
@@ -26,6 +28,8 @@ export class AppComponent implements OnInit, AfterViewInit {
 		protected router: Router,
 		protected modal: ModalService,
 		private auth: AuthService,
+		protected sound: SoundService,
+		protected game: GameStateService,
 	) { }
 
 	ngOnInit() {

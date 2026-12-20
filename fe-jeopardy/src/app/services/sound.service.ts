@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { Subject } from 'rxjs';
 
 @Injectable({
     providedIn: 'root'
@@ -6,6 +7,10 @@ import { Injectable } from '@angular/core';
 export class SoundService {
     private soundEnabled: boolean = true;
     private readonly STORAGE_KEY = 'jeopardy_sound_enabled';
+    // Set by the game screen, so the header shows its sound icon only during a game
+    inGame = false;
+    // Fires after every toggle, wherever the toggle was pressed
+    readonly toggled = new Subject<boolean>();
 
     constructor() {
         // Load sound preference from localStorage
@@ -18,6 +23,7 @@ export class SoundService {
     toggleSound(): void {
         this.soundEnabled = !this.soundEnabled;
         localStorage.setItem(this.STORAGE_KEY, String(this.soundEnabled));
+        this.toggled.next(this.soundEnabled);
     }
 
     isSoundEnabled(): boolean {

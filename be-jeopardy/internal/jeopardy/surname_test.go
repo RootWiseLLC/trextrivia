@@ -33,9 +33,33 @@ func TestSurnameForms(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.answer, func(t *testing.T) {
-			assert.Equal(t, tt.want, nilIfEmpty(surnameForms(tt.answer)))
+			assert.Equal(t, tt.want, nilIfEmpty(surnameForms(tt.answer, "")))
 		})
 	}
+}
+
+func TestSurnameFormsUsesClue(t *testing.T) {
+	tests := []struct {
+		answer, clue string
+		want         []string
+	}{
+		{"Elon Musk", "This CEO of Tesla used to earn a salary but never took a dime of it", []string{"Musk"}},
+		{"Oprah Winfrey", "She launched her own network, OWN, in 2011", []string{"Winfrey"}},
+		{"Genghis Khan", "He united the Mongol tribes in 1206", []string{"Khan"}},
+		{"Elon Musk", "Tesla's best-known shareholder", nil}, // no sign of a person in the clue
+		{"New Orleans", "He played jazz in this city", nil},
+		{"Lake Placid", "She won gold here in 1980", nil},
+		{"Pearl Harbor", "He was stationed here in 1941", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.answer+"/"+tt.clue, func(t *testing.T) {
+			assert.Equal(t, tt.want, nilIfEmpty(surnameForms(tt.answer, tt.clue)))
+		})
+	}
+
+	q := &Question{Question: db.Question{Clue: "This CEO of Tesla used to earn a salary but never took a dime of it", Alternatives: []string{"Elon Musk"}}}
+	assert.True(t, q.checkAnswer("musk"))
+	assert.False(t, q.checkAnswer("elon"))
 }
 
 func nilIfEmpty(s []string) []string {
