@@ -11,6 +11,7 @@ import (
 type Bot struct {
 	*Player
 	botChan chan Response
+	done    chan struct{} // the game's; nil until processMessages starts
 }
 
 const (
@@ -43,17 +44,30 @@ func NewBot(name string, i int) *Bot {
 }
 
 func (p *Bot) sendMessage(msg Response) error {
-	p.botChan <- msg
+	select {
+	case p.botChan <- msg:
+	case <-p.done:
+	}
 	return nil
 }
 
-func (p *Bot) processMessages() {
+// processMessages runs until done, the bot's game's done channel, is closed
+func (p *Bot) processMessages(done chan struct{}) {
+	p.done = done
 	go func() {
-		ctx, cancel := context.WithCancel(context.Background())
-		for msg := range p.botChan {
-			cancel()
-			ctx, cancel = context.WithCancel(context.Background())
-			go p.processMessage(ctx, msg)
+		// Each new game state cancels the bot's reaction to the previous one
+		cancel := context.CancelFunc(func() {})
+		for {
+			select {
+			case <-done:
+				cancel()
+				return
+			case msg := <-p.botChan:
+				cancel()
+				var ctx context.Context
+				ctx, cancel = context.WithCancel(context.Background())
+				go p.processMessage(ctx, msg)
+			}
 		}
 	}()
 }
@@ -69,11 +83,11 @@ func sendBuzzAfter(ctx context.Context, g *Game, msg Message, passDelay, buzzDel
 			return
 		case <-passDelayTimeout:
 			if msg.IsPass {
-				g.msgChan <- msg
+				g.sendMsg(msg)
 				return
 			}
 		case <-buzzDelayTimeout:
-			g.msgChan <- msg
+			g.sendMsg(msg)
 			return
 		case <-ticker.C:
 			humanPasses := 0
@@ -86,7 +100,7 @@ func sendBuzzAfter(ctx context.Context, g *Game, msg Message, passDelay, buzzDel
 				secondsSinceHumansPassed++
 			}
 			if secondsSinceHumansPassed > 3 {
-				g.msgChan <- msg
+				g.sendMsg(msg)
 				return
 			}
 		}
@@ -98,7 +112,7 @@ func sendMessageAfter(ctx context.Context, g *Game, msg Message, delay time.Dura
 	case <-ctx.Done():
 		return
 	case <-time.After(delay):
-		g.msgChan <- msg
+		g.sendMsg(msg)
 	}
 }
 

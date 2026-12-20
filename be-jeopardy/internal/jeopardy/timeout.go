@@ -12,11 +12,18 @@ const boardIntroTimeout = 27
 // How long the board stays up after a round's last clue.
 const roundReviewTimeout = 8
 
+// How long only the player who paused can resume, before anyone can
+const pauseLockSeconds = 60
+
+// The 3-2-1 everyone sees between someone pressing resume and play restarting
+const resumeCountdownSeconds = 3
+
 type GameTimeouts struct {
 	cancelBoardIntroTimeout context.CancelFunc
 	cancelPickTimeout       context.CancelFunc
 	cancelBuzzTimeout       context.CancelFunc
 	cancelDisputeTimeout    context.CancelFunc
+	cancelResumeTimeout     context.CancelFunc
 }
 
 func (g *Game) startTimeout(ctx context.Context, timeout int, player GamePlayer, processTimeout func(player GamePlayer) error) {
@@ -60,6 +67,16 @@ func (g *Game) startRoundReviewTimeout() {
 	g.startTimeout(ctx, timeout, &Player{}, func(_ GamePlayer) error {
 		g.handleRoundEnd(context.Background())
 		g.messageAllPlayers("Next round")
+		return nil
+	})
+}
+
+func (g *Game) startResumeTimeout() {
+	ctx, cancel := context.WithCancel(context.Background())
+	g.cancelResumeTimeout = cancel
+	g.startTimeout(ctx, resumeCountdownSeconds, &Player{}, func(_ GamePlayer) error {
+		g.resumeGame()
+		g.messageAllPlayers("Game resumed")
 		return nil
 	})
 }

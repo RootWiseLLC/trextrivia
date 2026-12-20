@@ -260,6 +260,31 @@ button.gold:hover {
     }
 }
 
+// The × in a popup's top-right corner
+.modal-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--jeopardy-blue);
+    box-shadow: none;
+    font-size: 24px;
+    z-index: 1;
+
+    &:hover {
+        background: rgba(124, 58, 237, 0.12);
+        box-shadow: none;
+        transform: none;
+    }
+}
+
 .link {
     color: #7c3aed;
     user-select: none;
@@ -357,13 +382,49 @@ button.gold:hover {
         }
     }
 
+    // The content scrolls; the button row stays pinned at the bottom with
+    // full-width, thumb-sized buttons, so Save/Close never scroll out of reach
     .modal-container {
         width: calc(100vw - 24px);
         box-sizing: border-box;
-        padding: 1.25em;
+        padding: 1.25em 1.25em 0;
         max-height: calc(100dvh - var(--header-height) - 30px);
-        overflow-y: auto;
+        overflow: hidden;
         z-index: 1100;
+        border-radius: 16px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+
+        > .modal-message {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        > div:last-child:not(.modal-message) {
+            flex: none;
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+            margin: 0 -1.25em;
+            padding: 12px 1.25em calc(12px + env(safe-area-inset-bottom));
+            border-top: 1px solid rgba(124, 58, 237, 0.2);
+            background-color: var(--jeopardy-lightblue);
+
+            > button {
+                flex: 1;
+                min-height: 48px;
+                margin: 0;
+                padding: 0 12px;
+                font-size: 15px;
+                letter-spacing: 0.5px;
+                white-space: nowrap;
+            }
+        }
+
+        h3 {
+            padding-right: 40px;
+        }
     }
 
     // Lift the chat and reaction buttons above the buzz dock while it is showing

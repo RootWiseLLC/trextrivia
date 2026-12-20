@@ -34,7 +34,7 @@ func main() {
 	}
 
 	go func() {
-		cleanUpTicker := time.NewTicker(1 * time.Hour)
+		cleanUpTicker := time.NewTicker(10 * time.Minute)
 		for {
 			select {
 			case <-cleanUpTicker.C:

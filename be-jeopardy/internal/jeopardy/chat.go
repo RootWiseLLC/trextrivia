@@ -31,12 +31,12 @@ func JoinGameChat(playerId string, conn SafeConn) error {
 	player.setChatConn(conn)
 
 	player.sendChatPings()
-	player.processChatMessages(game.chatChan)
+	player.processChatMessages(game)
 
 	return nil
 }
 
-func (p *Player) processChatMessages(chatChan chan ChatMessage) {
+func (p *Player) processChatMessages(g *Game) {
 	go func() {
 		log.Infof("Starting to process chat messages for player %s", p.Name)
 		for {
@@ -54,7 +54,10 @@ func (p *Player) processChatMessages(chatChan chan ChatMessage) {
 			}
 			msg.PlayerName = p.Name
 			msg.TimeStamp = time.Now().Unix()
-			chatChan <- msg
+			g.sendChat(msg)
+			if g.stopped() {
+				return
+			}
 		}
 	}()
 }

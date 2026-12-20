@@ -97,6 +97,41 @@ export class GameStateService {
 		return this.game.paused
 	}
 
+	// A disconnect also pauses the game, but drops everyone back to PreGame
+	ShowPauseScreen(): boolean {
+		return this.game.paused && !this.PreGame()
+	}
+
+	PausedBy(): string {
+		return this.game.pausedBy
+	}
+
+	PausedByName(): string {
+		return this.game.pausedByName
+	}
+
+	PausedAt(): string {
+		return this.game.pausedAt
+	}
+
+	PauseLock(): number {
+		return this.game.pauseLock
+	}
+
+	Resuming(): boolean {
+		return this.game.resuming
+	}
+
+	ResumeCountdown(): number {
+		return this.game.resumeCountdown
+	}
+
+	CanPause(): boolean {
+		return !this.game.paused && (this.BoardIntro() || this.State() === GameState.RecvPick ||
+			this.State() === GameState.RecvBuzz || this.State() === GameState.RecvAns ||
+			this.State() === GameState.RecvWager)
+	}
+
 	PreGame(): boolean {
 		return this.game.state == GameState.PreGame
 	}

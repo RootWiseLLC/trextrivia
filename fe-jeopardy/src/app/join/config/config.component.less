@@ -13,7 +13,35 @@
         }
 
         input[type="number"] {
-            width: 3em;;
+            width: 3.5em;
+        }
+
+        .setting {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+
+            > label,
+            > span:first-child {
+                flex: 1;
+            }
+
+            > input,
+            .choices,
+            .choices input {
+                flex: none;
+            }
+
+            .choices {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+
+                label {
+                    margin-right: 10px;
+                }
+            }
         }
 
         #player-name-config {
@@ -100,4 +128,62 @@
 
 #config-buttons {
     gap: 15px; 
+}
+// Phones: one column, rows big enough to tap, inputs aligned on the right
+@media (max-width: 768px) {
+    #config-inputs {
+        flex-direction: column;
+        gap: 4px;
+
+        div {
+            margin-bottom: 0;
+        }
+
+        .game-inputs {
+            display: flex;
+            flex-direction: column;
+
+            input[type="text"] {
+                width: 100%;
+                box-sizing: border-box;
+                padding: 12px;
+                margin-bottom: 8px;
+            }
+
+            .setting {
+                min-height: 48px;
+                border-bottom: 1px solid rgba(124, 58, 237, 0.15);
+
+
+                input[type="number"] {
+                    width: 72px;
+                    height: 40px;
+                    padding: 0 10px;
+                    box-sizing: border-box;
+                    text-align: center;
+                }
+
+                input[type="checkbox"],
+                input[type="radio"] {
+                    width: 22px;
+                    height: 22px;
+                    margin: 0;
+                }
+            }
+        }
+
+        #question-inputs {
+            margin-top: 12px;
+
+            select {
+                height: 44px;
+            }
+
+            #search-container input {
+                width: 100%;
+                box-sizing: border-box;
+                padding: 12px;
+            }
+        }
+    }
 }

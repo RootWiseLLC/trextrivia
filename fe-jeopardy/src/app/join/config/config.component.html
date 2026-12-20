@@ -1,40 +1,46 @@
-<div class='modal-container'>
+<div class='modal-container' id='config-modal'>
+    <button class='modal-close' (click)="hideConfig()" aria-label="Close">
+        <ion-icon name="close"></ion-icon>
+    </button>
     <div class='modal-message'>
-        <h3>Game Configuration</h3>
+        <h3>Advanced options</h3>
         <div id='config-inputs' class='flex-row'>
             <div class='game-inputs'>
                 <div *ngIf="!user.authenticated">
                     <input id="player-name-config" type="text" [(ngModel)]="user.name" placeholder="Enter your name">
                 </div>
-                <div>
-                    <input type="radio" id="one-round-config" name="rounds" [value]="true" [(ngModel)]="oneRoundChecked">
-                    <label for="one-round-config" style="margin-right: 1em;">1 Round</label>
-                    <input type="radio" id="two-round-config" name="rounds" [value]="false" [(ngModel)]="oneRoundChecked">
-                    <label for="two-round-config">2 Rounds</label>
+                <div class='setting'>
+                    <span>Rounds</span>
+                    <span class='choices'>
+                        <input type="radio" id="one-round-config" name="rounds" [value]="true" [(ngModel)]="oneRoundChecked">
+                        <label for="one-round-config">1</label>
+                        <input type="radio" id="two-round-config" name="rounds" [value]="false" [(ngModel)]="oneRoundChecked">
+                        <label for="two-round-config">2</label>
+                    </span>
                 </div>
-                <div>
+                <div class='setting'>
+                    <label for='penalty-input-config'>Penalty for wrong answers</label>
                     <input type="checkbox" id="penalty-input-config" [(ngModel)]="penaltyChecked">
-                    <label for='penalty-input-config'>Penalty for incorrect answers</label>
                 </div>
-                <div>
-                    <input id='bot-config' type="number"  [(ngModel)]="botConfig" min="0" max="2" (change)="validateBotConfig()">
-                    <label for="bot-config"> Bots</label>
+                <div class='setting'>
+                    <label for="bot-config">Bots</label>
+                    <input id='bot-config' type="number" inputmode="numeric" [(ngModel)]="botConfig" min="0" max="2" (change)="validateBotConfig()">
                 </div>
-                <div>
-                    <input id='pick-config' type="number"  [(ngModel)]="pickConfig" min="3" max="60" (change)="validatePickConfig()">
-                    <label for="pick-config"> Pick Timeout</label>
+                <div class='setting'>
+                    <label for="pick-config">Pick time (s)</label>
+                    <input id='pick-config' type="number" inputmode="numeric" [(ngModel)]="pickConfig" min="3" max="60" (change)="validatePickConfig()">
                 </div>
-                <div>
-                    <input id='buzz-config' type="number"  [(ngModel)]="buzzConfig" min="10" max="60" (change)="validateBuzzConfig()">
-                    <label for="buzz-config"> Buzz Timeout</label>
+                <div class='setting'>
+                    <label for="buzz-config">Buzz time (s)</label>
+                    <input id='buzz-config' type="number" inputmode="numeric" [(ngModel)]="buzzConfig" min="10" max="60" (change)="validateBuzzConfig()">
                 </div>
-                <div>
-                    <input id='answer-config' type="number"  [(ngModel)]="answerConfig" min="3" max="60" (change)="validateAnswerConfig()">
-                    <label for="answer-config"> Answer Timeout</label>
+                <div class='setting'>
+                    <label for="answer-config">Answer time (s)</label>
+                    <input id='answer-config' type="number" inputmode="numeric" [(ngModel)]="answerConfig" min="3" max="60" (change)="validateAnswerConfig()">
                 </div>
-                <div>
-                    <input id='wager-config' type="number"  [(ngModel)]="wagerConfig" min="3" max="60" (change)="validateWagerConfig()">
-                    <label for="wager-config"> Wager Timeout</label>
+                <div class='setting'>
+                    <label for="wager-config">Wager time (s)</label>
+                    <input id='wager-config' type="number" inputmode="numeric" [(ngModel)]="wagerConfig" min="3" max="60" (change)="validateWagerConfig()">
                 </div>
             </div>
             <div id='question-inputs'>
@@ -78,6 +84,6 @@
     </div>
     <div id="config-buttons" class='flex-row'>
         <button class="secondary" (click)="hideConfig()">Cancel</button>
-        <button (click)="createPrivateGame(botConfig)">Start Game</button>
+        <button (click)="createPrivateGame(botConfig)">Start game</button>
     </div>
 </div>

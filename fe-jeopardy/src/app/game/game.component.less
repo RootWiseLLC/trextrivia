@@ -89,14 +89,180 @@
         }
     }
 
+    // In the header, left of Home, where the board can never cover it
     #pause-game {
-        top: calc(var(--header-height) + 60px);
+        top: 0;
+        left: auto;
+        right: 150px;
+        height: var(--header-height);
+        display: flex;
+        align-items: center;
+        z-index: 60;
 
         .control-info {
-            top: calc(var(--header-height) + 67px);
+            top: calc(var(--header-height) + 8px);
+            left: auto;
+            right: 150px;
+            animation: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: var(--jeopardy-yellow);
+            font-size: 14px;
+            font-weight: 600;
         }
     }
 }
+
+#pause-button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 18px;
+    border: 2px solid white;
+    border-radius: 999px;
+    background: white;
+    color: var(--jeopardy-blue);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+
+    ion-icon {
+        font-size: 18px !important;
+    }
+
+    &:hover {
+        background: var(--jeopardy-yellow);
+        color: #1f1147;
+    }
+
+    &:hover ion-icon {
+        transform: none !important;
+    }
+}
+#pause-screen {
+    position: fixed;
+    top: var(--header-height);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    // Above the game and score strip, below chat so people can talk while paused
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    box-sizing: border-box;
+    background-color: rgba(30, 16, 64, 0.82);
+    backdrop-filter: blur(4px);
+    color: white;
+    text-align: center;
+
+    .pause-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        max-width: 360px;
+
+        .pause-icon {
+            font-size: 72px;
+            color: var(--jeopardy-yellow);
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 2em;
+        }
+
+        p {
+            margin: 0;
+        }
+
+        .paused-by {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        button {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+            padding: 12px 32px;
+            font-size: 1.2em;
+        }
+
+        .lock-count {
+            font-size: 3em;
+            font-weight: 700;
+            line-height: 1;
+            margin-top: 8px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .lock-note {
+            font-size: 0.9em;
+            opacity: 0.75;
+        }
+    }
+
+    .resume-count {
+        p {
+            margin: 0;
+            font-size: 1.4em;
+            opacity: 0.85;
+        }
+
+        .count {
+            font-size: 9em;
+            font-weight: 800;
+            line-height: 1;
+            color: var(--jeopardy-yellow);
+            animation: resume-pulse 1s ease-out infinite;
+        }
+    }
+}
+
+@keyframes resume-pulse {
+    0% {
+        transform: scale(1.25);
+        opacity: 0.4;
+    }
+
+    30% {
+        transform: scale(1);
+        opacity: 1;
+    }
+
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+#join-toast {
+    position: fixed;
+    top: calc(var(--header-height) + 16px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background-color: var(--jeopardy-blue, #3b2a8f);
+    color: white;
+    font-weight: 600;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 @media (max-width: 768px) {
     // The sidebar turns into a strip of score chips under the header
     #players-container {
@@ -129,6 +295,10 @@
         .player-box:first-child {
             background-color: var(--jeopardy-lightblue);
         }
+    }
+
+    #join-toast {
+        top: calc(var(--header-height) + var(--score-strip-height) + 10px);
     }
 
     #game-container {
@@ -175,9 +345,24 @@
             right: 128px;
         }
 
+        // A labelled pill on the bottom row, between chat and reactions, in thumb reach
         #pause-game {
-            top: 0;
-            right: 92px;
+            top: auto;
+            bottom: calc(10px + env(safe-area-inset-bottom));
+            left: 50%;
+            right: auto;
+            height: auto;
+            transform: translateX(-50%);
+            z-index: 46;
+        }
+
+        #pause-button {
+            min-height: 46px;
+            padding: 0 22px;
+            background: var(--jeopardy-blue);
+            color: white;
+            border-color: var(--jeopardy-blue);
+            box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4);
         }
     }
 }

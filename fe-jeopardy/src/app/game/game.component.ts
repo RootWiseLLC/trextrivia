@@ -1,5 +1,5 @@
 import { animate, state, style, transition, trigger } from '@angular/animations'
-import { Component, ElementRef, OnInit, ViewChild } from '@angular/core'
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core'
 import { ActivatedRoute, Router } from '@angular/router'
 import { GameState, Ping, Player, RoundState } from '../model/model'
 import { GameStateService } from '../services/game-state.service'
@@ -26,9 +26,17 @@ function isError(code: number): boolean {
 			state('void', style({ opacity: 0 })),
 			transition('void => *', animate(2000)),
 		]),
+		trigger('pauseFade', [
+			transition(':enter', [style({ opacity: 0 }), animate('150ms ease-out')]),
+			transition(':leave', [animate('150ms ease-in', style({ opacity: 0 }))]),
+		]),
+		trigger('toastFade', [
+			transition(':enter', [style({ opacity: 0, transform: 'translate(-50%, -10px)' }), animate('150ms ease-out')]),
+			transition(':leave', [animate('200ms ease-in', style({ opacity: 0 }))]),
+		]),
 	]
 })
-export class GameComponent implements OnInit {
+export class GameComponent implements OnInit, OnDestroy {
 	private countdownInterval: NodeJS.Timeout
 	private previousState: GameState
 	private previousRound: RoundState
@@ -39,6 +47,18 @@ export class GameComponent implements OnInit {
 	protected scoreChanges: any = {}
 
 	showPauseGame: boolean = false
+
+	protected joinToast: string = ''
+	private joinToastTimeout: NodeJS.Timeout
+
+	// Pause screen. Times are measured on this device from when it first saw the
+	// pause (or the resume), so a wrong clock on the phone doesn't skew them.
+	protected pauseSecondsLeft: number = 0
+	protected resumeCount: number = 0
+	private pauseTick: NodeJS.Timeout | undefined
+	private pauseSeenAt: number = 0
+	private resumeSeenAt: number = 0
+	private sawFirstMessage: boolean = false
 
 	@ViewChild('jeopardyAudio') private jeopardyAudio: ElementRef
 	protected showMusicInfo: boolean = false
@@ -112,6 +132,8 @@ export class GameComponent implements OnInit {
 			this.game.updateGameState(resp.game)
 			this.player.updatePlayer(resp.curPlayer)
 			this.gameMessage = resp.message
+			this.announceJoins(savedPlayers)
+			this.updatePauseScreen()
 
 			if (resp.code == 4100) {
 				this.modal.displayMessage(resp.message)
@@ -304,12 +326,101 @@ export class GameComponent implements OnInit {
 		this.jeopardyAudio.nativeElement.pause()
 	}
 
-	pauseGame(pause: boolean) {
-		this.modal.displayMessage(`Game ${pause ? 'paused' : 'resumed'}`)
-		this.websocket.Send({
-			state: this.game.State(),
-			pause: pause ? 1 : -1,
-		})
+	ngOnDestroy() {
+		clearInterval(this.pauseTick)
+		clearTimeout(this.joinToastTimeout)
+	}
+
+	pauseGame() {
+		this.websocket.Send({ state: this.game.State(), pause: 1 })
+	}
+
+	resumeGame() {
+		if (this.canResume()) {
+			this.websocket.Send({ state: this.game.State(), pause: -1 })
+		}
+	}
+
+	protected pausedByMe(): boolean {
+		return this.game.PausedBy() === this.player.Id()
+	}
+
+	// The server enforces the same rule; this only decides what the screen offers
+	protected canResume(): boolean {
+		return !this.game.Resuming() &&
+			(this.game.PausedBy() === '' || this.pausedByMe() || this.pauseSecondsLeft === 0)
+	}
+
+	private updatePauseScreen(): void {
+		let firstMessage = !this.sawFirstMessage
+		this.sawFirstMessage = true
+		if (!this.game.ShowPauseScreen()) {
+			if (this.pauseSeenAt !== 0) {
+				this.leavePauseScreen()
+			}
+			return
+		}
+		let now = Date.now()
+		let lockMs = this.game.PauseLock() * 1000
+		if (this.pauseSeenAt === 0) {
+			this.pauseSeenAt = now
+			if (firstMessage) {
+				// Joined mid-pause (e.g. after a refresh): trust the server's start time, within reason
+				let serverStart = Date.parse(this.game.PausedAt())
+				if (!isNaN(serverStart)) {
+					this.pauseSeenAt = Math.min(now, Math.max(now - lockMs, serverStart))
+				}
+			}
+			this.jeopardyAudio?.nativeElement.pause()
+		}
+		if (this.game.Resuming() && this.resumeSeenAt === 0) {
+			this.resumeSeenAt = now
+		} else if (!this.game.Resuming()) {
+			this.resumeSeenAt = 0
+		}
+		this.tickPauseScreen()
+		if (!this.pauseTick) {
+			this.pauseTick = setInterval(() => this.tickPauseScreen(), 200)
+		}
+	}
+
+	private tickPauseScreen(): void {
+		let now = Date.now()
+		let lockLeft = this.game.PauseLock() - (now - this.pauseSeenAt) / 1000
+		this.pauseSecondsLeft = Math.max(0, Math.ceil(lockLeft))
+		if (this.resumeSeenAt !== 0) {
+			let countLeft = this.game.ResumeCountdown() - (now - this.resumeSeenAt) / 1000
+			this.resumeCount = Math.max(1, Math.ceil(countLeft))
+		}
+	}
+
+	private leavePauseScreen(): void {
+		clearInterval(this.pauseTick)
+		this.pauseTick = undefined
+		this.pauseSeenAt = 0
+		this.resumeSeenAt = 0
+		// The Final Jeopardy think music was stopped by the pause
+		if (this.game.FinalRound() && this.game.State() === GameState.RecvAns && this.sound.isSoundEnabled()) {
+			this.jeopardyAudio.nativeElement.play().catch(() => { })
+		}
+	}
+
+	// On the waiting screen, briefly names anyone (or any bot) who just joined.
+	// The first state message carries everyone already there, so it announces no one.
+	private announceJoins(savedPlayers: Player[]): void {
+		if (!this.game.PreGame() || savedPlayers.length === 0) {
+			return
+		}
+		let known = new Set(savedPlayers.map(p => p.id))
+		let joined = this.game.Players()
+			.filter(p => !known.has(p.id) && p.id !== this.player.Id())
+			.map(p => p.name)
+		if (joined.length === 0) {
+			return
+		}
+		this.joinToast = `${joined.join(' and ')} joined`
+		clearTimeout(this.joinToastTimeout)
+		this.joinToastTimeout = setTimeout(() => this.joinToast = '', 2000)
 	}
 
 	handleScoreChanges(savedPlayers: Player[]): void {

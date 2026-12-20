@@ -31,9 +31,18 @@ type (
 )
 
 func NewJeopardyDB(ctx context.Context) (*JeopardyDB, error) {
+	return NewJeopardyDBWithMaxConns(ctx, 0)
+}
+
+// NewJeopardyDBWithMaxConns caps the pool at maxConns connections, or uses
+// pgx's default (the larger of 4 and the CPU count) when maxConns is 0.
+func NewJeopardyDBWithMaxConns(ctx context.Context, maxConns int32) (*JeopardyDB, error) {
 	poolConfig, err := pgxpool.ParseConfig(os.Getenv("DATABASE_URL"))
 	if err != nil {
 		return &JeopardyDB{}, err
+	}
+	if maxConns > 0 {
+		poolConfig.MaxConns = maxConns
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {

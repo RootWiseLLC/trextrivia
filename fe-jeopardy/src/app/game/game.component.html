@@ -21,6 +21,34 @@
 	</div>
 </div>
 
+<div id='pause-screen' *ngIf="game.ShowPauseScreen()" [@pauseFade]>
+	<div class='pause-card' *ngIf="!game.Resuming()">
+		<ion-icon class='pause-icon' name="pause-circle"></ion-icon>
+		<h2>Game paused</h2>
+		<p class='paused-by'>
+			{{ pausedByMe() ? 'You' : (game.PausedByName() || 'Someone') }} paused the game
+		</p>
+		<button class='gold' *ngIf="canResume()" (click)="resumeGame()">
+			<ion-icon name="play"></ion-icon> Resume
+		</button>
+		<p class='lock-note' *ngIf="pausedByMe() && pauseSecondsLeft > 0">
+			Anyone can resume in {{ pauseSecondsLeft }}s
+		</p>
+		<ng-container *ngIf="!canResume()">
+			<div class='lock-count'>{{ pauseSecondsLeft }}</div>
+			<p class='lock-note'>Only {{ game.PausedByName() }} can resume for now</p>
+		</ng-container>
+	</div>
+	<div class='resume-count' *ngIf="game.Resuming()">
+		<p>Back in</p>
+		<div class='count'>{{ resumeCount }}</div>
+	</div>
+</div>
+
+<div id='join-toast' *ngIf="joinToast" [@toastFade]>
+	<ion-icon name="person-add-outline"></ion-icon> {{ joinToast }}
+</div>
+
 <app-chat></app-chat>
 
 <app-reactions></app-reactions>
@@ -37,11 +65,12 @@
 		<ion-icon (click)="toggleSound()" *ngIf="!sound.isSoundEnabled()" name="volume-mute-outline"></ion-icon>
 	</div>
 
-	<div id='pause-game' *ngIf='!game.InDispute() && !game.PreGame()' class='game-control'>
-		<ion-icon (click)="pauseGame(false)" *ngIf="game.IsPaused() && !game.Disconnected()" name="play"></ion-icon>
-		<ion-icon (click)="pauseGame(true)" *ngIf="!game.IsPaused()" name="pause"></ion-icon>
+	<div id='pause-game' *ngIf='game.CanPause()' class='game-control'>
+		<button id='pause-button' (click)="pauseGame()" aria-label="Pause the game">
+			<ion-icon name="pause"></ion-icon> Pause
+		</button>
 		<div class='control-info' *ngIf="showPauseGame">
-			<p><ion-icon name="chevron-back-outline"></ion-icon> Click to pause the game</p>
+			<p><ion-icon name="chevron-up-outline"></ion-icon> Need a break? Pause the game here</p>
 		</div>
 	</div>
 </div>

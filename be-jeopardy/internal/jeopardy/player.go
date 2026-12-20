@@ -51,9 +51,9 @@ type GamePlayer interface {
 	setFinalAnswer(string)
 	setFinalCorrect(bool)
 
-	readMessages(msgChan chan Message, disconnectChan chan GamePlayer)
-	processChatMessages(chan ChatMessage)
-	processReactions(chan Reaction)
+	readMessages(*Game)
+	processChatMessages(*Game)
+	processReactions(*Game)
 	sendPings()
 	sendChatPings()
 	sendReactionPings()
@@ -66,6 +66,7 @@ type GamePlayer interface {
 	addFinalProtestor(string)
 	addToScore(int)
 	pausePlayer()
+	closeConnections()
 	endConnections()
 
 	setCancelAnswerTimeout(context.CancelFunc)
@@ -136,7 +137,7 @@ func NewPlayer(name, imgUrl, email string) *Player {
 	}
 }
 
-func (p *Player) readMessages(msgChan chan Message, disconnectChan chan GamePlayer) {
+func (p *Player) readMessages(g *Game) {
 	go func() {
 		log.Infof("Starting to read messages from player %s", p.Name)
 		for {
@@ -146,7 +147,7 @@ func (p *Player) readMessages(msgChan chan Message, disconnectChan chan GamePlay
 				if websocket.IsCloseError(err, 1001) {
 					log.Infof("Player %s closed connection", p.Name)
 				}
-				disconnectChan <- p
+				g.sendDisconnect(p)
 				return
 			}
 			var msg Message
@@ -154,7 +155,10 @@ func (p *Player) readMessages(msgChan chan Message, disconnectChan chan GamePlay
 				log.Errorf("Error parsing message from player: %s", err.Error())
 			}
 			msg.Player = p
-			msgChan <- msg
+			g.sendMsg(msg)
+			if g.stopped() {
+				return
+			}
 		}
 	}()
 }
@@ -337,6 +341,16 @@ func (p *Player) addFinalProtestor(playerId string) {
 
 func (p *Player) addToScore(points int) {
 	p.Score += points
+}
+
+// closeConnections closes all three sockets, which ends their read loops
+func (p *Player) closeConnections() {
+	for _, c := range []SafeConn{p.Conn, p.ChatConn, p.ReactionConn} {
+		if c != nil {
+			_ = c.Close()
+		}
+	}
+	p.endConnections()
 }
 
 func (p *Player) endConnections() {

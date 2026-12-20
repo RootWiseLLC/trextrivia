@@ -77,21 +77,6 @@ var (
 		},
 		{
 			Method:  http.MethodGet,
-			Path:    "/jeopardy/private",
-			Handler: GetPrivateGames,
-		},
-		{
-			Method:  http.MethodGet,
-			Path:    "/jeopardy/public",
-			Handler: GetPublicGames,
-		},
-		{
-			Method:  http.MethodGet,
-			Path:    "/jeopardy/player-games",
-			Handler: GetPlayerGames,
-		},
-		{
-			Method:  http.MethodGet,
 			Path:    "/jeopardy/chat",
 			Handler: JoinGameChat,
 		},
@@ -527,24 +512,6 @@ func StartGame(c *gin.Context) {
 		respondWithError(c, http.StatusBadRequest, "Unable to start game: %s", err.Error())
 		return
 	}
-}
-
-func GetPrivateGames(c *gin.Context) {
-	log.Infof("Received request to get private games")
-	games := jeopardy.GetPrivateGames()
-	c.JSON(http.StatusOK, games)
-}
-
-func GetPublicGames(c *gin.Context) {
-	log.Infof("Received request to get public games")
-	games := jeopardy.GetPublicGames()
-	c.JSON(http.StatusOK, games)
-}
-
-func GetPlayerGames(c *gin.Context) {
-	log.Infof("Received request to get player games")
-	playerGames := jeopardy.GetPlayerGames()
-	c.JSON(http.StatusOK, playerGames)
 }
 
 func CheckHealth(c *gin.Context) {

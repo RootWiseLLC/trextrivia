@@ -409,6 +409,131 @@ input[type='text'] {
     }
 }
 
+// Phones: everything fits on one screen. The logo becomes a small badge beside
+// the tagline, and labels the inputs already make obvious are dropped.
+@media (max-width: 480px) {
+    .join-page {
+        // The body keeps its default 8px margin, top and bottom
+        min-height: calc(100dvh - 16px);
+        padding: calc(var(--header-height) + 12px) 12px 16px;
+        gap: 12px;
+        justify-content: center;
+    }
+
+    .hero {
+        max-width: none;
+        width: 100%;
+        display: grid;
+        grid-template-columns: 64px 1fr;
+        column-gap: 12px;
+        align-items: center;
+        text-align: left;
+
+        .logo-ring {
+            grid-row: span 2;
+            width: 64px;
+            height: 64px;
+            margin: 0;
+            padding: 3px;
+            box-shadow: 0 0 24px rgba(167, 139, 250, 0.45);
+            animation: none;
+        }
+
+        .tagline {
+            margin: 0;
+            font-size: 0.9em;
+            line-height: 1.35;
+        }
+
+        .dedication {
+            justify-self: start;
+            margin: 6px 0 0;
+            padding: 2px 10px;
+            font-size: 0.75em;
+        }
+    }
+
+    .card {
+        padding: 16px;
+        gap: 14px;
+        border-radius: 20px;
+    }
+
+    .field {
+        gap: 8px;
+    }
+
+    // The placeholder and the option cards say what these are
+    .section-label {
+        display: none;
+    }
+
+    input[type='text'] {
+        padding: 12px 14px;
+        font-size: 16px; // 16px stops iOS zooming in on focus
+    }
+
+    .style-options {
+        gap: 8px;
+    }
+
+    .style-option {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 8px;
+        align-items: center;
+        padding: 10px 12px;
+
+        ion-icon {
+            grid-row: span 2;
+            margin: 0;
+            font-size: 1.3em;
+        }
+
+        .option-desc {
+            font-size: 0.8em;
+        }
+    }
+
+    .toggle {
+        padding: 10px 12px;
+
+        .option-title {
+            font-size: 0.95em;
+        }
+    }
+
+    .actions {
+        gap: 8px;
+
+        button {
+            padding: 14px;
+        }
+    }
+
+    .join-code {
+        margin-bottom: 0;
+
+        input {
+            min-width: 0;
+        }
+    }
+
+    .hint {
+        display: none;
+    }
+
+    .footer-links {
+        flex-wrap: nowrap;
+        padding-top: 4px;
+    }
+
+    .text-link {
+        padding: 10px 0;
+        white-space: nowrap;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .hero,
     .card,

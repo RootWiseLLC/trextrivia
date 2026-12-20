@@ -20,6 +20,12 @@ export type Game = {
     ansCorrectness: boolean;
     guessedWrong: string[];
     paused: boolean;
+    pausedAt: string;
+    pausedBy: string;
+    pausedByName: string;
+    pauseLock: number;
+    resuming: boolean;
+    resumeCountdown: number;
     startFinalWagerCountdown: boolean;
     startFinalAnswerCountdown: boolean;
     buzzBlocked: boolean;

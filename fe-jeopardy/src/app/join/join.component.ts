@@ -20,6 +20,7 @@ export class JoinComponent implements OnInit {
 	protected showDedication: boolean = environment.showBirthdayMessage
 	protected oneRoundChecked: boolean = false
 	protected twoRoundChecked: boolean = true
+	// Always on from the home screen, as on TV. Advanced options can turn it off.
 	protected penaltyChecked: boolean = true
 
 	constructor(

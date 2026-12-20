@@ -1,12 +1,32 @@
 #instructions {
     max-height: 450px;
     overflow-y: auto;
+    text-align: left;
 
-    p:last-child {
-        margin-bottom: 0;
+    ul {
+        margin: 0;
+        padding-left: 1.2em;
+    }
+
+    li {
+        margin-bottom: 0.5em;
+    }
+
+    .fine-print {
+        margin: 0.75em 0 0;
+        font-size: 0.85em;
+        opacity: 0.75;
     }
 }
 
 #exit-instructions {
     margin-top: 1em;
+}
+
+// On phones the popup itself scrolls, so the list doesn't need its own scroll box
+@media (max-width: 768px) {
+    #instructions {
+        max-height: none;
+        overflow: visible;
+    }
 }

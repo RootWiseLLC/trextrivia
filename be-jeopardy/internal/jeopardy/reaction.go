@@ -33,12 +33,12 @@ func JoinReactions(playerId string, conn SafeConn) error {
 	player.setReactionConn(conn)
 
 	player.sendReactionPings()
-	player.processReactions(game.reactChan)
+	player.processReactions(game)
 
 	return nil
 }
 
-func (p *Player) processReactions(reactChan chan Reaction) {
+func (p *Player) processReactions(g *Game) {
 	go func() {
 		log.Infof("Starting to process reaction messages for player %s", p.Name)
 		for {
@@ -57,7 +57,10 @@ func (p *Player) processReactions(reactChan chan Reaction) {
 			msg.PlayerName = p.Name
 			msg.TimeStamp = time.Now().Unix()
 			msg.RandPos = getRandPos(10, 150)
-			reactChan <- msg
+			g.sendReaction(msg)
+			if g.stopped() {
+				return
+			}
 		}
 	}()
 }

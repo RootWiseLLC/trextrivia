@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -43,6 +45,14 @@ type (
 		Paused         bool         `json:"paused"`
 		PausedState    GameState    `json:"pausedState"`
 		PausedAt       time.Time    `json:"pausedAt"`
+		// Who paused, so only they can resume until PauseLock seconds have passed.
+		// Empty when a disconnect paused the game.
+		PausedBy     string `json:"pausedBy"`
+		PausedByName string `json:"pausedByName"`
+		PauseLock    int    `json:"pauseLock"`
+		// True during the countdown between someone pressing resume and play restarting
+		Resuming        bool `json:"resuming"`
+		ResumeCountdown int  `json:"resumeCountdown"`
 		DisputePicker  GamePlayer   `json:"disputePicker"`
 		Disputers      int          `json:"disputes"`
 		NonDisputers   int          `json:"nonDisputes"`
@@ -61,6 +71,14 @@ type (
 		disconnectChan chan GamePlayer
 		chatChan       chan ChatMessage
 		reactChan      chan Reaction
+
+		// Closed when the game is removed. Every loop and every send into the
+		// channels above gives up once it is closed, so nothing is left blocked.
+		done     chan struct{}
+		stopOnce *sync.Once
+
+		// Unix nanoseconds of the last move, chat, reaction or join
+		lastActivity *atomic.Int64
 	}
 
 	jeopardyDB interface {
@@ -130,12 +148,16 @@ func NewGame(ctx context.Context, db jeopardyDB, config GameConfig) (*Game, erro
 			disconnectChan: make(chan GamePlayer),
 			chatChan:       make(chan ChatMessage),
 			reactChan:      make(chan Reaction),
+			done:           make(chan struct{}),
+			stopOnce:       &sync.Once{},
+			lastActivity:   &atomic.Int64{},
 		},
 		GameTimeouts: GameTimeouts{
 			cancelBoardIntroTimeout: func() {},
 			cancelPickTimeout:       func() {},
 			cancelBuzzTimeout:       func() {},
 			cancelDisputeTimeout:    func() {},
+			cancelResumeTimeout:     func() {},
 		},
 		jeopardyDB: db,
 		State:      PreGame,
@@ -149,6 +171,7 @@ func NewGame(ctx context.Context, db jeopardyDB, config GameConfig) (*Game, erro
 	if err := game.setQuestions(ctx); err != nil {
 		return nil, err
 	}
+	game.touch()
 	game.processMessages()
 	game.processChatMessages()
 	game.processReactions()
@@ -159,11 +182,16 @@ func (g *Game) processMessages() {
 	go func() {
 		for {
 			select {
+			case <-g.done:
+				g.shutdown()
+				return
 			case msg := <-g.msgChan:
+				g.touch()
 				if err := g.processMsg(context.Background(), msg); err != nil {
 					log.Errorf("Error processing message: %s", err.Error())
 				}
 			case player := <-g.disconnectChan:
+				g.touch()
 				g.disconnectPlayer(player)
 			}
 		}
@@ -174,7 +202,10 @@ func (g *Game) processChatMessages() {
 	go func() {
 		for {
 			select {
+			case <-g.done:
+				return
 			case msg := <-g.chatChan:
+				g.touch()
 				for _, p := range g.Players {
 					_ = p.sendChatMessage(msg)
 				}
@@ -187,13 +218,88 @@ func (g *Game) processReactions() {
 	go func() {
 		for {
 			select {
+			case <-g.done:
+				return
 			case msg := <-g.reactChan:
+				g.touch()
 				for _, p := range g.Players {
 					_ = p.sendReaction(msg)
 				}
 			}
 		}
 	}()
+}
+
+func (g *Game) touch() {
+	g.lastActivity.Store(time.Now().UnixNano())
+}
+
+func (g *Game) lastActive() time.Time {
+	return time.Unix(0, g.lastActivity.Load())
+}
+
+// stop marks the game as removed. It is safe to call from any goroutine, any
+// number of times; the game's own goroutine does the teardown in shutdown.
+func (g *Game) stop() {
+	g.stopOnce.Do(func() { close(g.done) })
+}
+
+func (g *Game) stopped() bool {
+	select {
+	case <-g.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// shutdown runs on the game's goroutine once the game is removed: it cancels
+// every timer and closes the sockets of anyone still connected.
+func (g *Game) shutdown() {
+	g.cancelBoardIntroTimeout()
+	g.cancelPickTimeout()
+	g.cancelBuzzTimeout()
+	g.cancelDisputeTimeout()
+	g.cancelResumeTimeout()
+	for _, p := range g.Players {
+		p.pausePlayer()
+		if p.isBot() {
+			continue
+		}
+		p.closeConnections()
+	}
+	log.Infof("Game %s shut down", g.Name)
+}
+
+// The send helpers below return without sending once the game is removed,
+// so goroutines reading sockets or running bots never block forever.
+
+func (g *Game) sendMsg(msg Message) {
+	select {
+	case g.msgChan <- msg:
+	case <-g.done:
+	}
+}
+
+func (g *Game) sendDisconnect(p GamePlayer) {
+	select {
+	case g.disconnectChan <- p:
+	case <-g.done:
+	}
+}
+
+func (g *Game) sendChat(msg ChatMessage) {
+	select {
+	case g.chatChan <- msg:
+	case <-g.done:
+	}
+}
+
+func (g *Game) sendReaction(msg Reaction) {
+	select {
+	case g.reactChan <- msg:
+	case <-g.done:
+	}
 }
 
 func (g *Game) processMsg(ctx context.Context, msg Message) error {
@@ -203,15 +309,16 @@ func (g *Game) processMsg(ctx context.Context, msg Message) error {
 	}
 	if g.Paused {
 		if msg.Pause == -1 {
-			g.resumeGame()
-			g.messageAllPlayers("Player %s resumed the game", player.name())
-			return nil
+			g.requestResume(player)
 		}
 		return nil
 	}
 	if msg.Pause == 1 {
-		g.pauseGame()
-		g.messageAllPlayers("Player %s paused the game", player.name())
+		if !g.canPause() || player.isBot() {
+			return nil
+		}
+		g.pauseGame(player)
+		g.messageAllPlayers("%s paused the game", player.name())
 		return nil
 	}
 	var err error
@@ -583,10 +690,31 @@ func (g *Game) startFinalRound(ctx context.Context) {
 	}
 }
 
-func (g *Game) pauseGame() {
-	g.PausedAt = time.Now()
+// Players can pause only while the game is being played, not while waiting
+// to start, voting on a dispute, or after it ends.
+func (g *Game) canPause() bool {
+	switch g.State {
+	case BoardIntro, RecvPick, RecvBuzz, RecvAns, RecvWager:
+		return true
+	}
+	return false
+}
+
+// pauseGame stops every timer. by is the player who paused, or nil for a disconnect.
+// Pausing a game that is already paused keeps the original state and pause time.
+func (g *Game) pauseGame(by GamePlayer) {
+	if !g.Paused {
+		g.PausedAt = time.Now()
+		g.PausedState = g.State
+		g.PausedBy, g.PausedByName = "", ""
+		if by != nil {
+			g.PausedBy, g.PausedByName = by.id(), by.name()
+		}
+	}
 	g.Paused = true
-	g.PausedState = g.State
+	g.PauseLock = pauseLockSeconds
+	g.Resuming = false
+	g.cancelResumeTimeout()
 	g.cancelBoardIntroTimeout()
 	g.cancelPickTimeout()
 	g.cancelBuzzTimeout()
@@ -595,11 +723,31 @@ func (g *Game) pauseGame() {
 	}
 }
 
+// requestResume starts the countdown back to play. Until the pause lock runs out,
+// only the player who paused can do this.
+func (g *Game) requestResume(player GamePlayer) {
+	if g.Resuming || g.State == PreGame {
+		// A disconnect pauses into PreGame, which resumes through StartGame
+		return
+	}
+	locked := time.Since(g.PausedAt) < time.Duration(pauseLockSeconds)*time.Second
+	if g.PausedBy != "" && player.id() != g.PausedBy && locked {
+		return
+	}
+	g.Resuming = true
+	g.ResumeCountdown = resumeCountdownSeconds
+	g.startResumeTimeout()
+	g.messageAllPlayers("%s is resuming the game", player.name())
+}
+
 func (g *Game) resumeGame() {
+	g.cancelResumeTimeout()
 	if g.Paused {
 		g.State = g.PausedState
 	}
 	g.Paused = false
+	g.Resuming = false
+	g.PausedBy, g.PausedByName = "", ""
 	state := g.State
 	var player GamePlayer
 	if state == PreGame || state == BoardIntro {
@@ -635,7 +783,7 @@ func (g *Game) resumeGame() {
 
 func (g *Game) disconnectPlayer(player GamePlayer) {
 	g.Disconnected = true
-	g.pauseGame()
+	g.pauseGame(nil)
 	if g.State != PostGame {
 		g.State = PreGame
 	}

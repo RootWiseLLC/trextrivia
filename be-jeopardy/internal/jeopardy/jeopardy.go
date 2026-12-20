@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,31 +30,31 @@ type GameRequest struct {
 
 var GameFull = fmt.Errorf("Game is full")
 
+// HTTP handlers, game goroutines and the cleanup ticker all use these maps.
+// Go crashes the whole server on concurrent map writes, so every access holds gamesMu.
 var (
+	gamesMu      sync.Mutex
 	privateGames = map[string]*Game{}
 	publicGames  = map[string]*Game{}
 	playerGames  = map[string]*Game{}
 )
 
-func GetPublicGames() map[string]*Game {
-	return publicGames
-}
+// Games are removed after this long with no moves, chat, reactions or joins
+const idleGameTimeout = 2 * time.Hour
 
-func GetPrivateGames() map[string]*Game {
-	return privateGames
-}
+// Paused games are removed sooner, since nobody is waiting on them
+const pausedGameTimeout = time.Hour
 
-func GetPlayerGames() map[string]string {
-	playerGameNames := map[string]string{}
-	for playerId, game := range playerGames {
-		playerGameNames[playerId] = game.Name
+func validatePlayerName(name string) error {
+	if len(name) < 1 || len(name) > 50 {
+		return fmt.Errorf("Invalid player name")
 	}
-	return playerGameNames
+	return nil
 }
 
 func (g *Game) validateName(name string) error {
-	if len(name) < 1 || len(name) > 50 {
-		return fmt.Errorf("Invalid player name")
+	if err := validatePlayerName(name); err != nil {
+		return err
 	}
 	for _, p := range g.Players {
 		if p.name() == name && p.conn() != nil {
@@ -64,10 +65,6 @@ func (g *Game) validateName(name string) error {
 }
 
 func CreatePrivateGame(ctx context.Context, req GameRequest) (*Game, string, error, int) {
-	jeopardyDB, err := db.NewJeopardyDB(ctx)
-	if err != nil {
-		return &Game{}, "", err, socket.ServerError
-	}
 	config, err := NewConfig(
 		req.FullGame, req.Penalty, req.Bots,
 		req.PickConfig, req.BuzzConfig, req.AnswerConfig, req.WagerConfig,
@@ -76,14 +73,12 @@ func CreatePrivateGame(ctx context.Context, req GameRequest) (*Game, string, err
 	if err != nil {
 		return &Game{}, "", err, socket.BadRequest
 	}
-	game, err := NewGame(ctx, jeopardyDB, config)
+	if err := validatePlayerName(req.PlayerName); err != nil {
+		return &Game{}, "", err, socket.BadRequest
+	}
+	game, err := NewGame(ctx, gameDB, config)
 	if err != nil {
 		return &Game{}, "", err, socket.ServerError
-	}
-	privateGames[game.Name] = game
-
-	if err := game.validateName(req.PlayerName); err != nil {
-		return &Game{}, "", err, socket.BadRequest
 	}
 
 	imgUrl := req.PlayerImg
@@ -92,30 +87,32 @@ func CreatePrivateGame(ctx context.Context, req GameRequest) (*Game, string, err
 	}
 	player := NewPlayer(req.PlayerName, imgUrl, req.PlayerEmail)
 	game.Players = append(game.Players, player)
-	playerGames[player.Id] = game
 
 	for i := 0; i < game.Bots; i++ {
 		bot := NewBot(genBotName(), i)
 		game.Players = append(game.Players, bot)
-		bot.processMessages()
+		bot.processMessages(game.done)
 	}
+
+	gamesMu.Lock()
+	privateGames[game.Name] = game
+	playerGames[player.Id] = game
+	gamesMu.Unlock()
 
 	return game, player.Id, nil, 0
 }
 
 func JoinPublicGame(ctx context.Context, req GameRequest) (*Game, string, error, int) {
 	var game *Game
+	gamesMu.Lock()
 	for _, g := range publicGames {
 		if len(g.Players) < maxPlayers && g.validateName(req.PlayerName) == nil {
 			game = g
 			break
 		}
 	}
+	gamesMu.Unlock()
 	if game == nil {
-		jeopardyDB, err := db.NewJeopardyDB(ctx)
-		if err != nil {
-			return &Game{}, "", err, socket.ServerError
-		}
 		config, err := NewConfig(
 			req.FullGame, req.Penalty, req.Bots,
 			req.PickConfig, req.BuzzConfig, req.AnswerConfig, req.WagerConfig,
@@ -124,11 +121,13 @@ func JoinPublicGame(ctx context.Context, req GameRequest) (*Game, string, error,
 		if err != nil {
 			return &Game{}, "", err, socket.BadRequest
 		}
-		game, err = NewGame(ctx, jeopardyDB, config)
+		game, err = NewGame(ctx, gameDB, config)
 		if err != nil {
 			return &Game{}, "", err, socket.ServerError
 		}
+		gamesMu.Lock()
 		publicGames[game.Name] = game
+		gamesMu.Unlock()
 	}
 
 	if err := game.validateName(req.PlayerName); err != nil {
@@ -140,12 +139,17 @@ func JoinPublicGame(ctx context.Context, req GameRequest) (*Game, string, error,
 	}
 	player := NewPlayer(req.PlayerName, imgUrl, req.PlayerEmail)
 	game.Players = append(game.Players, player)
+	game.touch()
+	gamesMu.Lock()
 	playerGames[player.Id] = game
+	gamesMu.Unlock()
 
 	return game, player.Id, nil, socket.Ok
 }
 
 func findGame(joinCode string) *Game {
+	gamesMu.Lock()
+	defer gamesMu.Unlock()
 	for _, g := range publicGames {
 		if strings.EqualFold(g.Name, joinCode) || strings.EqualFold(g.Code, joinCode) {
 			return g
@@ -172,7 +176,9 @@ func JoinGameByCode(req GameRequest, joinCode string) (*Game, string, error) {
 	var player GamePlayer
 	for _, p := range game.Players {
 		if p.conn() == nil {
+			gamesMu.Lock()
 			delete(playerGames, p.id())
+			gamesMu.Unlock()
 			player = p
 			player.setId(uuid.New().String())
 			player.setName(req.PlayerName)
@@ -196,13 +202,18 @@ func JoinGameByCode(req GameRequest, joinCode string) (*Game, string, error) {
 		game.Players = append(game.Players, player)
 	}
 
+	game.touch()
+	gamesMu.Lock()
 	playerGames[player.id()] = game
+	gamesMu.Unlock()
 
 	return game, player.id(), nil
 }
 
 func GetPlayerGame(playerId string) (*Game, error) {
+	gamesMu.Lock()
 	game, ok := playerGames[playerId]
+	gamesMu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("No game found for player")
 	}
@@ -218,7 +229,9 @@ func AddBot(playerId string) error {
 	var bot *Bot
 	for i, p := range game.Players {
 		if p.conn() == nil {
+			gamesMu.Lock()
 			delete(playerGames, p.id())
+			gamesMu.Unlock()
 			bot = NewBot(genBotName(), game.numBots())
 			bot.copyState(p)
 			game.Players[i] = bot
@@ -233,7 +246,8 @@ func AddBot(playerId string) error {
 		game.Players = append(game.Players, bot)
 	}
 
-	bot.processMessages()
+	bot.processMessages(game.done)
+	game.touch()
 
 	game.messageAllPlayers("Waiting to start")
 
@@ -259,8 +273,9 @@ func PlayGame(playerId, gameName string, conn SafeConn) error {
 		return fmt.Errorf("Player already playing")
 	}
 	player.setConn(conn)
+	game.touch()
 	player.sendPings()
-	player.readMessages(game.msgChan, game.disconnectChan)
+	player.readMessages(game)
 
 	game.messageAllPlayers("Waiting to start")
 
@@ -273,6 +288,7 @@ func StartGame(playerId string) error {
 		return err
 	}
 
+	game.touch()
 	if game.Disconnected {
 		game.Disconnected = false
 	}
@@ -297,13 +313,19 @@ func LeaveGame(playerId string) error {
 		return err
 	}
 
-	game.disconnectChan <- player
+	game.sendDisconnect(player)
 
 	return nil
 }
 
 var searchDB *db.JeopardyDB
 var analyticsDB *db.JeopardyDB
+
+// One pool shared by every game. Each game used to open its own pool, which
+// held Postgres connections for up to 30 minutes after it finished.
+var gameDB *db.JeopardyDB
+
+const gameDBMaxConns = 10
 var supabase *db.SupabaseDB
 
 func init() {
@@ -314,6 +336,10 @@ func init() {
 		log.Fatalf("Error connecting to database: %s", err.Error())
 	}
 	analyticsDB, err = db.NewJeopardyDB(ctx)
+	if err != nil {
+		log.Fatalf("Error connecting to database: %s", err.Error())
+	}
+	gameDB, err = db.NewJeopardyDBWithMaxConns(ctx, gameDBMaxConns)
 	if err != nil {
 		log.Fatalf("Error connecting to database: %s", err.Error())
 	}
@@ -343,27 +369,46 @@ func SearchCategories(ctx context.Context, category, rounds string) ([]db.Catego
 	return categories, nil
 }
 
+// CleanUpGames removes games nobody has touched in a while, including ones
+// that never started or finished with players' tabs still open.
 func CleanUpGames() {
-	log.Infof("Performing game cleanup")
-	for _, game := range publicGames {
-		if game.Paused && time.Since(game.PausedAt) > time.Hour {
-			log.Infof("Game %s has been paused for over an hour, removing it", game.Name)
-			removeGame(game)
+	gamesMu.Lock()
+	var stale []*Game
+	for _, games := range []map[string]*Game{publicGames, privateGames} {
+		for _, game := range games {
+			if game.isStale(time.Now()) {
+				stale = append(stale, game)
+			}
 		}
 	}
-	for _, game := range privateGames {
-		if game.Paused && time.Since(game.PausedAt) > time.Hour {
-			log.Infof("Game %s has been paused for over an hour, removing it", game.Name)
-			removeGame(game)
-		}
+	total := len(publicGames) + len(privateGames)
+	gamesMu.Unlock()
+
+	for _, game := range stale {
+		log.Infof("Removing game %s, idle since %s", game.Name, game.lastActive().Format(time.RFC3339))
+		removeGame(game)
 	}
+	log.Infof("Game cleanup: removed %d of %d games", len(stale), total)
 }
 
+func (g *Game) isStale(now time.Time) bool {
+	if now.Sub(g.lastActive()) > idleGameTimeout {
+		return true
+	}
+	return g.Paused && now.Sub(g.PausedAt) > pausedGameTimeout
+}
+
+// removeGame takes the game out of the lists and tells its goroutines to stop.
+// Callers must not hold gamesMu.
 func removeGame(g *Game) {
-	g.jeopardyDB.Close()
+	gamesMu.Lock()
 	delete(publicGames, g.Name)
 	delete(privateGames, g.Name)
-	for _, p := range g.Players {
-		delete(playerGames, p.id())
+	for id, game := range playerGames {
+		if game == g {
+			delete(playerGames, id)
+		}
 	}
+	gamesMu.Unlock()
+	g.stop()
 }
