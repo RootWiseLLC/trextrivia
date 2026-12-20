@@ -1,7 +1,6 @@
 import { animate, state, style, transition, trigger } from '@angular/animations';
 import { AfterViewInit, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { environment } from 'src/environments/environment';
 import { User } from './model/model';
 import { AuthService } from './services/auth.service';
 import { ModalService } from './services/modal.service';
@@ -30,9 +29,6 @@ export class AppComponent implements OnInit, AfterViewInit {
 	) { }
 
 	ngOnInit() {
-		if (environment.production && (window.innerHeight < 600 || window.innerWidth < 1140)) {
-			this.router.navigate(['/warning'], { state: { message: 'Your screen is to small to play this game. Please try on a larger screen.' } })
-		}
 		let jeopardy =
 			`   ___                                _       
   |_  |                              | |      
@@ -55,9 +51,6 @@ Please report any issues to https://docs.google.com/forms/d/e/1FAIpQLSdzHFumIhds
 	}
 
 	ngAfterViewInit() {
-		if (environment.production && (window.innerHeight < 600 || window.innerWidth < 1140)) {
-			return
-		}
 		let showJeopardyInfo = localStorage.getItem('showJeopardyInfo')
 		if (showJeopardyInfo === null) {
 			localStorage.setItem('showJeopardyInfo', 'shown')

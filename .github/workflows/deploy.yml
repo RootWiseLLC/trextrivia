@@ -80,6 +80,6 @@ jobs:
             echo "::warning::COOLIFY_WEBHOOK or COOLIFY_TOKEN is not set; skipping deploy. Redeploy by hand in Coolify."
             exit 0
           fi
-          curl --fail-with-body --silent --show-error \
+          curl --fail-with-body --silent --show-error -X POST \
             -H "Authorization: Bearer $COOLIFY_TOKEN" \
             "$COOLIFY_WEBHOOK"
