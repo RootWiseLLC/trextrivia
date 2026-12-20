@@ -23,7 +23,8 @@ export class ReactionsComponent {
 	protected emojiFilter: string = ''
 	protected reactionsList: Reaction[] = []
 	protected reaction: string
-	protected hideReactions = false
+	// Open by default on desktop; on phones the picker is a sheet that would cover the game
+	protected hideReactions = window.matchMedia('(max-width: 768px)').matches
 	protected unseenReactions = 0
 	private goToBottom = false
 

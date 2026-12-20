@@ -1,15 +1,23 @@
 <div id='pre-game-container'>
     <h2>Waiting to start</h2>
 
+    <div id='invite'>
+        <button id='invite-button' class='gold' (click)="invite()">
+            <ion-icon name="share-social-outline"></ion-icon>
+            {{ linkCopied ? 'Link copied!' : 'Invite friends' }}
+        </button>
+        <p class='invite-hint'>Send the link by text or group chat. Tapping it puts them straight into this game.</p>
+    </div>
+
     <div id='share-join'>
-        <p>Share this code for other players to join <b>{{ game.Code() }}</b></p>
+        <p>Or share this code for other players to join: <b>{{ game.Code() }}</b></p>
         <p>
-            or share this link: <span id='joinLink' (click)="openJoinLink()">{{gameLink}}/join/{{game.Name()}}</span>&nbsp;
+            or this link: <span id='joinLink' (click)="openJoinLink()">{{ joinUrl() }}</span>&nbsp;
             <ion-icon name="copy-outline" id="copyLink" (click)="copyJoinLink()"></ion-icon>
         </p>
     </div>
 
-    <div>
+    <div id='start-buttons'>
         <button id='start-game' (click)="startGame()">Start game</button>
         <button *ngIf='game.NumConnectedPlayers() < 3' (click)="addBot()">Add bot</button>
         <p>Other players taking too long? Add a T-Rex bot to the game to play against.</p>

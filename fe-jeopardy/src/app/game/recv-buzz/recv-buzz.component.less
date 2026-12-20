@@ -12,3 +12,38 @@
 }
 
 
+
+@media (max-width: 768px) {
+    #buzz-info {
+        margin-top: 0.5em;
+
+        // Docked at the bottom of the screen, in the thumb zone
+        #buzz-buttons {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 45;
+            gap: 10px;
+            padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+            background-color: white;
+            border-top: 1px solid #e5e7eb;
+
+            button {
+                padding: 22px 0;
+                font-size: 1.2em;
+                font-weight: 700;
+            }
+
+            // Pass is smaller and on the left so a hurried tap lands on Buzz
+            .pass-button {
+                order: -1;
+                flex: 0 0 32%;
+                font-size: 0.95em;
+                background: var(--jeopardy-lightblue);
+                color: var(--jeopardy-blue);
+                box-shadow: none;
+            }
+        }
+    }
+}

@@ -106,3 +106,76 @@
 	cursor: pointer;
 	transform: scale(1.1);
 }
+.sheet-scrim {
+    display: none;
+}
+
+@media (max-width: 768px) {
+	.sheet-scrim {
+		display: block;
+		position: fixed;
+		inset: 0;
+		background: rgba(0, 0, 0, 0.35);
+		z-index: 999;
+	}
+
+	#game-reactions {
+		left: 0;
+		right: 0;
+		bottom: 0;
+		width: auto;
+		max-height: 45dvh;
+		border: none;
+		border-radius: 16px 16px 0 0;
+		box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.18);
+		padding-bottom: env(safe-area-inset-bottom);
+
+		.reactions-header {
+			position: sticky;
+			top: 0;
+			padding: 10px 12px;
+			gap: 10px;
+			align-items: center;
+			border-bottom: 1px solid #eee;
+
+			input {
+				font-size: 16px;
+				padding: 8px;
+				min-width: 0;
+			}
+
+			ion-icon {
+				flex: 0 0 auto;
+				font-size: 1.6em;
+			}
+		}
+
+		.reactions-input {
+			padding: 6px 12px;
+
+			p {
+				font-size: 1.8em;
+			}
+		}
+	}
+
+	#reaction-box {
+		right: 10px;
+		width: 46px;
+		height: 46px;
+		line-height: 46px;
+		font-size: 24px;
+		border-radius: 50%;
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+		z-index: 46;
+
+		ion-icon {
+			vertical-align: middle;
+		}
+	}
+
+	.floating-reaction {
+		z-index: 44;
+		pointer-events: none;
+	}
+}

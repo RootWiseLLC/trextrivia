@@ -97,3 +97,87 @@
         }
     }
 }
+@media (max-width: 768px) {
+    // The sidebar turns into a strip of score chips under the header
+    #players-container {
+        top: var(--header-height);
+        left: 0;
+        right: 0;
+        width: auto;
+        height: var(--score-strip-height);
+        box-sizing: border-box;
+        flex-direction: row;
+        gap: 6px;
+        padding: 6px 8px;
+        border-left: none;
+        border-bottom: 1px solid #e5e7eb;
+        background-color: white;
+        z-index: 40;
+        overflow-x: auto;
+
+        .player-box {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 0;
+            gap: 0;
+            border-bottom: none;
+            border-radius: 10px;
+            background-color: #f8f7fc;
+        }
+
+        // The current player is always first
+        .player-box:first-child {
+            background-color: var(--jeopardy-lightblue);
+        }
+    }
+
+    #game-container {
+        top: calc(var(--header-height) + var(--score-strip-height));
+        height: calc(100dvh - var(--header-height) - var(--score-strip-height));
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 10px 72px;
+        overflow-y: auto;
+        display: block;
+
+        #game-state {
+            width: 100%;
+            gap: 10px;
+
+            #countdown-bar {
+                height: 8px;
+            }
+        }
+    }
+
+    // Sound and pause move into the header, left of the home/info icons
+    #game-controls {
+        .game-control {
+            top: 0;
+            left: auto;
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            z-index: 60;
+            color: white;
+
+            ion-icon {
+                font-size: 1.5em;
+            }
+
+            .control-info {
+                display: none;
+            }
+        }
+
+        #sound-control {
+            top: 0;
+            right: 128px;
+        }
+
+        #pause-game {
+            top: 0;
+            right: 92px;
+        }
+    }
+}

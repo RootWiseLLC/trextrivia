@@ -1,3 +1,4 @@
+<div class='sheet-scrim' *ngIf="!hideChat" (click)="closeChat()"></div>
 <div id='game-chat' class='flex-column' *ngIf="!hideChat">
     <div id='chat-header'>
         <span>T-Rex Chat</span>
@@ -13,7 +14,7 @@
     </div>
 
     <div id='chat-input' class='flex-row'>
-        <input [(ngModel)]="message" (keyup.enter)="sendMessage()" placeholder="Type a message..." />
+        <input [(ngModel)]="message" (keyup.enter)="sendMessage()" placeholder="Type a message..." enterkeyhint="send" />
         <button (click)="sendMessage()"><ion-icon name="paper-plane-outline"></ion-icon></button>
     </div>
 </div>

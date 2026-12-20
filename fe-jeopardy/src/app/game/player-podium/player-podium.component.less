@@ -97,3 +97,72 @@
     animation-timing-function: ease-in-out;
     animation-iteration-count: infinite;
 }
+@media (max-width: 768px) {
+    // Compact chip: avatar on the left, name over score on the right
+    :host {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 6px;
+        align-items: center;
+        height: 100%;
+        box-sizing: border-box;
+        padding: 3px 6px;
+        border-radius: 10px;
+        border: 2px solid transparent;
+        position: relative;
+    }
+
+    // Whoever has to act now gets a yellow ring, in place of the timer icon
+    :host(.on-clock) {
+        border-color: var(--jeopardy-yellow);
+        box-shadow: 0 0 0 2px rgba(255, 204, 0, 0.35);
+    }
+
+    .player-info {
+        display: contents;
+
+        .player-avatar,
+        img {
+            width: 1.75em;
+            height: 1.75em;
+        }
+
+        .player-avatar {
+            grid-row: 1 / 3;
+        }
+
+        .default-avatar {
+            font-size: 1.75em;
+        }
+
+        .player-name {
+            width: auto;
+            grid-column: 2;
+            font-size: 10px;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            word-break: normal;
+        }
+    }
+
+    .player-score {
+        grid-column: 2;
+        display: block;
+        font-size: 12.5px;
+        font-weight: 700;
+        line-height: 1.2;
+
+        span {
+            position: absolute;
+            right: 4px;
+            top: 2px;
+            font-size: 11px;
+        }
+    }
+
+    .timer-container {
+        display: none;
+    }
+}

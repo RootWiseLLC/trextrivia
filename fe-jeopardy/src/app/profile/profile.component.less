@@ -99,3 +99,38 @@
         padding: 2em;
     }
 }
+@media (max-width: 768px) {
+    #profile-container {
+        flex-direction: column;
+        padding: 1em;
+
+        #profile-side-panel {
+            align-items: center;
+            text-align: center;
+
+            img {
+                width: 10em;
+                height: 10em;
+                border-width: 0.4em;
+            }
+
+            .profile-username {
+                width: auto;
+            }
+        }
+
+        #profile-main-panel #player-analytics {
+            flex-direction: column;
+            gap: 1em;
+
+            h2,
+            p {
+                font-size: 1.15em;
+            }
+        }
+
+        .profile-panel {
+            padding: 1.25em;
+        }
+    }
+}

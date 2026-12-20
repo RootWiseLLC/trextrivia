@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, HostBinding, Input } from '@angular/core';
 import { Player } from 'src/app/model/model';
 import { GameStateService } from 'src/app/services/game-state.service';
 
@@ -13,6 +13,11 @@ export class PlayerPodiumComponent {
 	protected imageError: boolean = false;
 
 	constructor(protected game: GameStateService) { }
+
+	// Lets the mobile layout ring the chip of whoever has to act now
+	@HostBinding('class.on-clock') get isOnClock(): boolean {
+		return !!this.player && !this.game.BoardIntro() && !this.game.IsPaused() && this.onClock(this.player)
+	}
 
 	abs(num: number): number {
 		if (!num) {

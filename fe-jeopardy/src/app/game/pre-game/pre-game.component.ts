@@ -14,6 +14,8 @@ import { ModalService } from '../../services/modal.service';
 export class PreGameComponent {
 	@Input() gameName: string;
 	protected gameLink: string;
+	protected linkCopied: boolean = false;
+	private copiedTimeout: any;
 
 	constructor(
 		protected game: GameStateService,
@@ -27,9 +29,33 @@ export class PreGameComponent {
 		window.open('join/' + this.game.Name(), '_blank')
 	}
 
+	// Full URL with the scheme, so texting apps turn it into a tappable link
+	joinUrl(): string {
+		let base = this.gameLink.startsWith('http') ? this.gameLink : `${window.location.protocol}//${this.gameLink}`
+		return `${base}/join/${this.game.Name()}`
+	}
+
+	// Opens the phone's share sheet (Messages, WhatsApp, group chats...).
+	// Where there is none, as on most desktops, the link is copied instead.
+	invite(): void {
+		let url = this.joinUrl()
+		if (navigator.share) {
+			navigator.share({
+				title: 'T-Rex Trivia',
+				text: `Join my T-Rex Trivia game! Code: ${this.game.Code()}`,
+				url: url,
+			}).catch(() => { })
+			return
+		}
+		this.copyJoinLink()
+	}
+
 	copyJoinLink(): void {
-		let joinLink = `${this.gameLink}/join/${this.game.Name()}`
-		navigator.clipboard.writeText(joinLink).then(function () { }, function (err) { })
+		navigator.clipboard.writeText(this.joinUrl()).then(() => {
+			this.linkCopied = true
+			clearTimeout(this.copiedTimeout)
+			this.copiedTimeout = setTimeout(() => this.linkCopied = false, 2000)
+		}, () => { })
 	}
 
 	addBot(): void {

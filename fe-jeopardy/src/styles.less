@@ -282,3 +282,103 @@ button.gold:hover {
         flex-grow: 0;
     }
 }
+
+// ---------------------------------------------------------------------------
+// Mobile (phones in portrait). Desktop layout above is untouched.
+// ---------------------------------------------------------------------------
+@media (max-width: 768px) {
+    :root {
+        --header-height: 46px;
+        --score-strip-height: 54px;
+        // No sidebar on phones; floating reactions and the like key off this
+        --players-container-width: 0px;
+    }
+
+    // 16px stops iOS Safari zooming the page when an input is focused
+    input,
+    textarea,
+    select {
+        font-size: 16px;
+    }
+
+    .join-container {
+        width: auto;
+        margin: calc(var(--header-height) + 20px) 16px 0;
+    }
+
+    #question-container {
+        width: 100%;
+    }
+
+    .question-box {
+        width: auto;
+        padding: 18px 14px;
+        font-size: 1.1em;
+        line-height: 1.4;
+        border-radius: 8px;
+    }
+
+    .question-category {
+        font-size: 1.1em;
+        margin: 8px 0;
+    }
+
+    .question-board {
+        width: 100%;
+
+        table {
+            td {
+                border-width: 2px;
+                padding: 2px;
+            }
+
+            .category-title {
+                height: 48px;
+                font-size: 8.5px;
+                line-height: 1.15;
+                text-transform: uppercase;
+
+                .question-board-box {
+                    display: -webkit-box;
+                    -webkit-line-clamp: 4;
+                    -webkit-box-orient: vertical;
+                    overflow: hidden;
+                }
+            }
+
+            .question-value {
+                height: 52px;
+                line-height: 1;
+
+                span {
+                    font-size: 1.05em;
+                }
+            }
+        }
+    }
+
+    .modal-container {
+        width: calc(100vw - 24px);
+        box-sizing: border-box;
+        padding: 1.25em;
+        max-height: calc(100dvh - var(--header-height) - 30px);
+        overflow-y: auto;
+        z-index: 1100;
+    }
+
+    // Lift the chat and reaction buttons above the buzz dock while it is showing
+    body:has(#buzz-buttons) {
+        #chat-box,
+        #reaction-box {
+            bottom: 92px;
+        }
+    }
+}
+
+// Touch screens have no hover; the lift effect otherwise sticks after a tap
+@media (hover: none) {
+    button:hover,
+    button:active {
+        transform: none;
+    }
+}

@@ -1,5 +1,6 @@
 <div class='join-container flex-column'>
-    <input type="text" [(ngModel)]="user.name" placeholder="Enter your name">
+    <h2 class='invite-title'>You've been invited to a T-Rex Trivia game</h2>
+    <input type="text" [(ngModel)]="user.name" placeholder="Enter your name" (keydown.enter)="joinGame()" autocomplete="nickname" enterkeyhint="go">
     <div class='flex-row'>
         <button (click)="joinGame()">Join game</button>
     </div>

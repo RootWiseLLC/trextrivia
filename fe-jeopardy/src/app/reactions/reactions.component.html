@@ -1,3 +1,4 @@
+<div class='sheet-scrim' *ngIf="!hideReactions" (click)="closeReactions()"></div>
 <div id='game-reactions' class='flex-column' *ngIf="!hideReactions">
     <div class='reactions-header flex-row'>
         <input type="text" placeholder="Search emojis" [(ngModel)]="emojiFilter" (input)="filterEmojis()">
