@@ -22,6 +22,7 @@ func (f *fakeQuestionDB) GetQuestions(_ context.Context, _, _ int) ([]db.Questio
 func (f *fakeQuestionDB) GetCategoryQuestions(_ context.Context, _ db.Category) ([]db.Question, error) {
 	return nil, nil
 }
+func (f *fakeQuestionDB) MarkCategoriesUsed(_ context.Context, _ []db.Category) error { return nil }
 func (f *fakeQuestionDB) AddAlternative(_ context.Context, _, _ string) error { return nil }
 func (f *fakeQuestionDB) AddIncorrect(_ context.Context, _, _ string) error   { return nil }
 func (f *fakeQuestionDB) SaveGameAnalytics(_ context.Context, _ uuid.UUID, _ int64, _ db.AnalyticsRound, _ db.AnalyticsRound) error {

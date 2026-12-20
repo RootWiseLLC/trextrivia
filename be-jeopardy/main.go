@@ -21,6 +21,15 @@ func main() {
 		log.Fatalf("Failed to set JWT keys: %s", err)
 	}
 
+	// Boards pick from this list, so build it before serving. On failure the
+	// list from the last successful start is still used.
+	start := time.Now()
+	if err := jeopardy.RefreshCategoryRotation(); err != nil {
+		log.Printf("Failed to refresh category rotation: %s", err)
+	} else {
+		log.Printf("Category rotation refreshed in %s", time.Since(start).Round(time.Millisecond))
+	}
+
 	router := gin.Default()
 	if err := router.SetTrustedProxies([]string{"127.0.0.1"}); err != nil {
 		log.Fatalf("Failed to set trusted proxies: %s", err)

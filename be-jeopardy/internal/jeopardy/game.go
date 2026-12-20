@@ -84,6 +84,7 @@ type (
 	jeopardyDB interface {
 		GetQuestions(ctx context.Context, frCategories, srCategories int) ([]db.Question, error)
 		GetCategoryQuestions(ctx context.Context, category db.Category) ([]db.Question, error)
+		MarkCategoriesUsed(ctx context.Context, categories []db.Category) error
 		AddAlternative(ctx context.Context, alternative, answer string) error
 		AddIncorrect(ctx context.Context, incorrect, clue string) error
 		SaveGameAnalytics(ctx context.Context, gameID uuid.UUID, createdAt int64, fr db.AnalyticsRound, sr db.AnalyticsRound) error

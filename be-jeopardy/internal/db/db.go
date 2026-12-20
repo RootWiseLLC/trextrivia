@@ -3,9 +3,11 @@ package db
 import (
 	"context"
 	_ "embed"
+	"fmt"
 	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/rileythomp/jeopardy/be-jeopardy/internal/log"
 )
 
 type (
@@ -17,6 +19,7 @@ type (
 		Clue         string   `json:"question"`
 		Answer       string   `json:"-"`
 		Alternatives []string `json:"-"`
+		AirDate      string   `json:"-"`
 	}
 
 	Category struct {
@@ -55,11 +58,72 @@ func (db *JeopardyDB) Close() {
 	db.pool.Close()
 }
 
+// mediaCluePattern matches clues that need a picture, video or audio we don't
+// have, such as "seen here", "heard here" or a Clue Crew report. Categories with
+// any such clue are never served. It also drops some readable clues that use the
+// word "here"; that is the accepted cost. Clues the scraper found with a media
+// link are stored with notes = 'media' and are dropped as well.
+const mediaCluePattern = `(\mhere\M|\mhere's\M|clue crew|on the monitor|you hear\M|this (clip|video|photo|photograph|image|picture|diagram)\M)`
+
+//go:embed sql/create_category_rotation.sql
+var createCategoryRotation string
+
+//go:embed sql/refresh_category_rotation.sql
+var refreshCategoryRotation string
+
+// RefreshCategoryRotation creates the category_rotation table if needed and
+// rebuilds its list of usable categories from jeopardy_clues, keeping when each
+// was last used. It reads every clue once, so it runs at server start, not per game.
+func (db *JeopardyDB) RefreshCategoryRotation(ctx context.Context) error {
+	if _, err := db.pool.Exec(ctx, createCategoryRotation); err != nil {
+		return fmt.Errorf("creating category_rotation: %w", err)
+	}
+	if _, err := db.pool.Exec(ctx, refreshCategoryRotation, mediaCluePattern); err != nil {
+		return fmt.Errorf("refreshing category_rotation: %w", err)
+	}
+	return nil
+}
+
+//go:embed sql/mark_categories_used.sql
+var markCategoriesUsed string
+
+// MarkCategoriesUsed moves these categories to the back of the rotation
+func (db *JeopardyDB) MarkCategoriesUsed(ctx context.Context, categories []Category) error {
+	names, airDates, rounds := []string{}, []string{}, []int{}
+	for _, c := range categories {
+		names = append(names, c.Name)
+		airDates = append(airDates, c.AirDate)
+		rounds = append(rounds, c.Round)
+	}
+	_, err := db.pool.Exec(ctx, markCategoriesUsed, names, airDates, rounds)
+	return err
+}
+
 //go:embed sql/get_questions.sql
 var getQuestions string
 
+//go:embed sql/get_questions_fallback.sql
+var getQuestionsFallback string
+
+// GetQuestions picks a board from the category rotation. If the rotation table is
+// missing or doesn't return a full board (for example, the refresh failed on a
+// new database), it falls back to plain random categories so games still start.
 func (db *JeopardyDB) GetQuestions(ctx context.Context, frCategories, srCategories int) ([]Question, error) {
-	rows, err := db.pool.Query(ctx, getQuestions, frCategories, srCategories)
+	want := (frCategories+srCategories)*5 + 1
+	questions, err := db.queryQuestions(ctx, getQuestions, frCategories, srCategories)
+	if err == nil && len(questions) >= want {
+		return questions, nil
+	}
+	if err != nil {
+		log.Errorf("Category rotation failed, using random categories: %s", err.Error())
+	} else {
+		log.Errorf("Category rotation returned %d of %d clues, using random categories", len(questions), want)
+	}
+	return db.queryQuestions(ctx, getQuestionsFallback, frCategories, srCategories, mediaCluePattern)
+}
+
+func (db *JeopardyDB) queryQuestions(ctx context.Context, sql string, args ...any) ([]Question, error) {
+	rows, err := db.pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +132,7 @@ func (db *JeopardyDB) GetQuestions(ctx context.Context, frCategories, srCategori
 	questions := []Question{}
 	for rows.Next() {
 		var q Question
-		err := rows.Scan(&q.Round, &q.Value, &q.Category, &q.Comments, &q.Clue, &q.Answer, &q.Alternatives)
+		err := rows.Scan(&q.Round, &q.Value, &q.Category, &q.Comments, &q.Clue, &q.Answer, &q.Alternatives, &q.AirDate)
 		if err != nil {
 			return nil, err
 		}
@@ -91,7 +155,7 @@ func (db *JeopardyDB) GetCategoryQuestions(ctx context.Context, category Categor
 	questions := []Question{}
 	for rows.Next() {
 		var q Question
-		err := rows.Scan(&q.Round, &q.Value, &q.Category, &q.Comments, &q.Clue, &q.Answer, &q.Alternatives)
+		err := rows.Scan(&q.Round, &q.Value, &q.Category, &q.Comments, &q.Clue, &q.Answer, &q.Alternatives, &q.AirDate)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +185,7 @@ func (db *JeopardyDB) AddIncorrect(ctx context.Context, incorrect, clue string) 
 var searchCategories string
 
 func (db *JeopardyDB) SearchCategories(ctx context.Context, query, start string, secondRound int) ([]Category, error) {
-	rows, err := db.pool.Query(ctx, searchCategories, query, secondRound, start)
+	rows, err := db.pool.Query(ctx, searchCategories, query, secondRound, start, mediaCluePattern)
 	if err != nil {
 		return nil, err
 	}

@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"strings"
+	"time"
 
 	"github.com/agnivade/levenshtein"
 	"github.com/rileythomp/jeopardy/be-jeopardy/internal/db"
+	"github.com/rileythomp/jeopardy/be-jeopardy/internal/log"
 )
 
 const (
@@ -247,4 +249,41 @@ func (g *Game) disableQuestion() {
 			}
 		}
 	}
+}
+
+// usedCategories lists the board's categories and the Final, for the rotation
+func (g *Game) usedCategories() []db.Category {
+	used := []db.Category{}
+	rounds := [][]Category{g.FirstRound}
+	if g.FullGame {
+		rounds = append(rounds, g.SecondRound)
+	}
+	for _, round := range rounds {
+		for _, c := range round {
+			if len(c.Questions) == 0 {
+				continue
+			}
+			q := c.Questions[0]
+			used = append(used, db.Category{Name: q.Category, Round: q.Round, AirDate: q.AirDate})
+		}
+	}
+	if g.FinalQuestion != nil && g.FinalQuestion.Category != "" {
+		f := g.FinalQuestion
+		used = append(used, db.Category{Name: f.Category, Round: f.Round, AirDate: f.AirDate})
+	}
+	return used
+}
+
+// markCategoriesUsed moves this game's categories to the back of the rotation.
+// It runs when the game starts, so games that are created and abandoned don't
+// use up categories. A failure only means these categories may come up sooner.
+func (g *Game) markCategoriesUsed() {
+	used := g.usedCategories()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := g.jeopardyDB.MarkCategoriesUsed(ctx, used); err != nil {
+			log.Errorf("Error marking categories used for game %s: %s", g.Name, err.Error())
+		}
+	}()
 }

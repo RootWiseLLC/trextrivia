@@ -1,4 +1,5 @@
--- Same validity rule as get_questions.sql: exact slot values, and a round with all 30 clues.
+-- Same validity rule as get_questions.sql: exact slot values, a round with all 30
+-- clues, and no picture/audio clue ($4 is mediaCluePattern in db.go).
 with full_rounds as (
 	select air_date, round
 	from jeopardy_clues
@@ -16,4 +17,5 @@ having (jc.round = 1 or jc.round = $2)
 		case when jc.round = 1
 			then array[200, 400, 600, 800, 1000]
 			else array[400, 800, 1200, 1600, 2000] end
+	and not bool_or(jc.answer ~* $4)
 order by jc.category asc;

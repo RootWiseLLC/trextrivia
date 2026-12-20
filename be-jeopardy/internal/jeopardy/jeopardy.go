@@ -295,6 +295,9 @@ func StartGame(playerId string) error {
 	if game.Paused {
 		game.resumeGame()
 	} else {
+		if game.State == PreGame {
+			game.markCategoriesUsed()
+		}
 		game.startRound(game.Players[0])
 	}
 	game.messageAllPlayers("We are ready to play")
@@ -327,6 +330,14 @@ var gameDB *db.JeopardyDB
 
 const gameDBMaxConns = 10
 var supabase *db.SupabaseDB
+
+// RefreshCategoryRotation rebuilds the list of categories boards pick from.
+// Call it once at server start, after clues are loaded or changed.
+func RefreshCategoryRotation() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	return gameDB.RefreshCategoryRotation(ctx)
+}
 
 func init() {
 	ctx := context.Background()
