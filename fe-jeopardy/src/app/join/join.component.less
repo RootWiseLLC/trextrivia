@@ -17,8 +17,9 @@
 }
 
 .join-page {
-    min-height: calc(100vh - var(--header-height));
-    padding: calc(var(--header-height) + 32px) 24px 48px;
+    // The header overlays the page, so the top padding clears it. The 16px is the body's default margin.
+    min-height: calc(100dvh - 16px);
+    padding: calc(var(--header-height) + 12px) 24px 16px;
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -28,8 +29,7 @@
 
     @media (max-width: 900px) {
         flex-direction: column;
-        gap: 32px;
-        padding-top: calc(var(--header-height) + 24px);
+        gap: 20px;
     }
 }
 
@@ -39,8 +39,8 @@
     animation: rise 0.6s ease-out both;
 
     .logo-ring {
-        width: 312px;
-        height: 312px;
+        width: 280px;
+        height: 280px;
         margin: 0 auto 24px;
         border-radius: 50%;
         padding: 6px;
@@ -95,10 +95,10 @@
     width: 440px;
     max-width: 100%;
     box-sizing: border-box;
-    padding: 32px;
+    padding: 24px;
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 16px;
     background: @surface;
     border: 1px solid @border;
     border-radius: 24px;
@@ -106,16 +106,12 @@
     -webkit-backdrop-filter: blur(18px);
     box-shadow: 0 24px 60px rgba(10, 4, 25, 0.5);
     animation: rise 0.6s 0.1s ease-out both;
-
-    @media (max-width: 480px) {
-        padding: 22px;
-    }
 }
 
 .field {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
 }
 
 .section-label {
@@ -134,7 +130,7 @@
 input[type='text'] {
     width: 100%;
     box-sizing: border-box;
-    padding: 14px 16px;
+    padding: 10px 14px;
     font: inherit;
     color: @card-text;
     background: rgba(15, 6, 35, 0.45);
@@ -173,11 +169,11 @@ input[type='text'] {
 }
 
 .style-option {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    align-items: center;
+    padding: 10px 14px;
     text-transform: none;
     letter-spacing: normal;
     text-align: left;
@@ -188,8 +184,8 @@ input[type='text'] {
     box-shadow: none;
 
     ion-icon {
+        grid-row: span 2;
         font-size: 1.4em;
-        margin-bottom: 6px;
         color: @accent;
     }
 
@@ -271,14 +267,14 @@ input[type='text'] {
 .actions {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 
     button {
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        padding: 16px;
+        padding: 12px;
         border-radius: 14px;
     }
 
@@ -328,7 +324,7 @@ input[type='text'] {
 .join-code {
     display: flex;
     gap: 10px;
-    margin-bottom: -12px;
+    margin-bottom: -8px;
 
     input {
         flex: 1;
@@ -413,8 +409,6 @@ input[type='text'] {
 // the tagline, and labels the inputs already make obvious are dropped.
 @media (max-width: 480px) {
     .join-page {
-        // The body keeps its default 8px margin, top and bottom
-        min-height: calc(100dvh - 16px);
         padding: calc(var(--header-height) + 12px) 12px 16px;
         gap: 12px;
         justify-content: center;
@@ -478,15 +472,10 @@ input[type='text'] {
     }
 
     .style-option {
-        display: grid;
-        grid-template-columns: auto 1fr;
         column-gap: 8px;
-        align-items: center;
         padding: 10px 12px;
 
         ion-icon {
-            grid-row: span 2;
-            margin: 0;
             font-size: 1.3em;
         }
 
