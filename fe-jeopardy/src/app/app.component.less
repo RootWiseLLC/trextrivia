@@ -24,14 +24,8 @@
     .app-icon {
         width: 2.4em;
         height: 2.4em;
-        max-width: 2.4em;
-        max-height: 2.4em;
-        min-width: 2.4em;
-        min-height: 2.4em;
-        object-fit: cover;
-        border: 1px solid rgba(255, 255, 255, 0.3);
         margin-left: 1em;
-        flex-shrink: 0;
+        flex: none;
         display: block;
     }
 
@@ -44,9 +38,16 @@
         gap: 2em;
         margin-right: 2em;
         justify-content: flex-end;
+        align-items: center;
 
         div {
             flex-grow: 0;
+        }
+
+        // Without flex, the link adds text line height below its icon and pushes it off centre
+        div,
+        a {
+            display: flex;
         }
 
         a {
@@ -101,14 +102,12 @@
         .app-icon {
             width: 1.9em;
             height: 1.9em;
-            min-width: 1.9em;
-            min-height: 1.9em;
             margin-left: 0.75em;
         }
 
         #header-icons {
             #header-sound {
-                display: block;
+                display: flex;
             }
 
             gap: 1.1em;
